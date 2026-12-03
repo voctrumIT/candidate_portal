@@ -19,7 +19,7 @@ function getCandidateId(): string | null {
           return cid;
         }
       }
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -58,8 +58,61 @@ export interface CandidateApplicationDto {
   currentStep: number;
   badgeClass: string;
   dotColor: string;
+  currentCtc?: string;
   expectedCtc?: string;
+  currentSalary?: string;
+  expectedSalary?: string;
   noticePeriod?: string;
+  offerExpiresAt?: number;
+}
+
+export const OFFER_ACCEPTANCE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function getOfferTimerInfo(appKey: string, updatedAt?: string): {
+  sentAt: number;
+  expiresAt: number;
+  remainingMs: number;
+  isExpired: boolean;
+  remainingLabel: string;
+} {
+  let sentAt = Date.now();
+  if (typeof window !== 'undefined' && appKey) {
+    try {
+      const raw = localStorage.getItem('candidate_offer_timers') || '{}';
+      const timers = JSON.parse(raw);
+      if (timers[appKey] && typeof timers[appKey] === 'number') {
+        sentAt = timers[appKey];
+      } else {
+        const parsedUpdated = updatedAt ? Date.parse(updatedAt) : NaN;
+        sentAt = !isNaN(parsedUpdated) ? parsedUpdated : Date.now();
+        timers[appKey] = sentAt;
+        localStorage.setItem('candidate_offer_timers', JSON.stringify(timers));
+      }
+    } catch {}
+  }
+
+  const expiresAt = sentAt + OFFER_ACCEPTANCE_WINDOW_MS;
+  const remainingMs = Math.max(0, expiresAt - Date.now());
+  const isExpired = remainingMs <= 0;
+
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  let remainingLabel = 'Expired';
+  if (!isExpired) {
+    if (days > 0) {
+      remainingLabel = `${days}d ${hours}h ${minutes}m left`;
+    } else if (hours > 0) {
+      remainingLabel = `${hours}h ${minutes}m ${seconds}s left`;
+    } else {
+      remainingLabel = `${minutes}m ${seconds}s left`;
+    }
+  }
+
+  return { sentAt, expiresAt, remainingMs, isExpired, remainingLabel };
 }
 
 export function parseApplicationStatus(rawStatus?: string) {
@@ -112,14 +165,28 @@ export function parseApplicationStatus(rawStatus?: string) {
         dotColor: 'bg-emerald-600',
       };
     case 'hired':
+    case 'accepted':
+    case 'offer accepted':
       return {
         rawStatus: 'hired',
         status: 'Hired',
-        statusLabel: 'Hired',
-        statusNote: 'Hiring completed. Welcome to the team!',
+        statusLabel: 'Offer Accepted',
+        statusNote: 'Offer accepted and onboarding details submitted. Welcome to the team!',
         currentStep: 5,
         badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
         dotColor: 'bg-emerald-600',
+      };
+    case 'closed':
+    case 'expired':
+    case 'offer expired':
+      return {
+        rawStatus: 'closed',
+        status: 'Closed',
+        statusLabel: 'Application Closed',
+        statusNote: 'The 7-day offer acceptance window has expired. This application is now closed.',
+        currentStep: 5,
+        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
+        dotColor: 'bg-slate-500',
       };
     case 'rejected':
       return {
@@ -211,7 +278,7 @@ export const jobsService = {
       if (res?.payload || res?.jobId || res?.id) {
         return res;
       }
-    } catch {}
+    } catch { }
 
     // Fallback to dummyJobs for mock or seeded jobs
     const dummy = dummyJobs.find((d) => String(d.id) === safeId);
@@ -241,12 +308,17 @@ export const jobsService = {
 
     return null;
   },
-  
+
   applyForJob: async (data: {
     jobId: string;
     tenantId?: string;
     resumeLink?: string;
     note?: string;
+    noticePeriod?: string;
+    currentSalary?: string;
+    expectedSalary?: string;
+    currentCtc?: string;
+    expectedCtc?: string;
     candidateId?: string;
   }) => {
     let candidateId = data.candidateId || getCandidateId();
@@ -272,7 +344,10 @@ export const jobsService = {
     }
 
     // Ensure note is trimmed to ASP.NET [MaxLength(200)] limit
-    const note = (data.note || 'Applied from Voctrum Candidate Portal').slice(0, 190);
+    const note = (data.note || 'Applied from Voctrum Candidate Portal').trim().slice(0, 195);
+    const noticePeriod = (data.noticePeriod || '').trim();
+    const currentSalary = (data.currentSalary ?? data.currentCtc ?? '').trim();
+    const expectedSalary = (data.expectedSalary ?? data.expectedCtc ?? '').trim();
 
     const safeJobId = String(data.jobId || '').trim();
 
@@ -289,10 +364,15 @@ export const jobsService = {
               applyDate: new Date().toISOString().split('T')[0],
               applicationStatus: 'applied',
               note,
+              noticePeriod,
+              currentSalary,
+              expectedSalary,
+              currentCtc: currentSalary,
+              expectedCtc: expectedSalary,
             });
             localStorage.setItem('candidate_local_applications', JSON.stringify(localApps));
           }
-        } catch {}
+        } catch { }
 
         try {
           const rawApplied = localStorage.getItem('candidate_applied_jobs') || '[]';
@@ -301,7 +381,7 @@ export const jobsService = {
             listApplied.push(safeJobId);
             localStorage.setItem('candidate_applied_jobs', JSON.stringify(listApplied));
           }
-        } catch {}
+        } catch { }
 
         window.dispatchEvent(new CustomEvent('job_applied', { detail: { jobId: safeJobId } }));
       }
@@ -323,21 +403,19 @@ export const jobsService = {
       tenantId,
       resumeLink,
       note,
+      expectedSalary,
+      currentSalary,
+      noticePeriod,
     };
 
     if (candidateId) {
       payload.candidateId = candidateId;
     }
 
-    let res: any = null;
-    try {
-      res = await fetchApi('/api/Candidate/jobs/apply', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-    } catch (e) {
-      console.warn('Backend apply notice, caching locally:', e);
-    }
+    const res = await fetchApi('/api/Candidate/jobs/apply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
 
     if (typeof window !== 'undefined') {
       try {
@@ -350,10 +428,15 @@ export const jobsService = {
             applyDate: new Date().toISOString().split('T')[0],
             applicationStatus: 'applied',
             note,
+            noticePeriod,
+            currentSalary,
+            expectedSalary,
+            currentCtc: currentSalary,
+            expectedCtc: expectedSalary,
           });
           localStorage.setItem('candidate_local_applications', JSON.stringify(localApps));
         }
-      } catch {}
+      } catch { }
 
       try {
         const rawApplied = localStorage.getItem('candidate_applied_jobs') || '[]';
@@ -362,7 +445,7 @@ export const jobsService = {
           listApplied.push(safeJobId);
           localStorage.setItem('candidate_applied_jobs', JSON.stringify(listApplied));
         }
-      } catch {}
+      } catch { }
 
       window.dispatchEvent(new CustomEvent('job_applied', { detail: { jobId: safeJobId } }));
     }
@@ -403,7 +486,7 @@ export const jobsService = {
       try {
         const raw = localStorage.getItem('candidate_local_applications');
         if (raw) localApps = JSON.parse(raw);
-      } catch {}
+      } catch { }
 
       // Also ensure any job recorded in candidate_applied_jobs or candidate_application_meta is included
       try {
@@ -421,7 +504,7 @@ export const jobsService = {
             try {
               const rawMeta = localStorage.getItem('candidate_application_meta');
               if (rawMeta) meta = JSON.parse(rawMeta)[strId];
-            } catch {}
+            } catch { }
 
             localApps.push({
               jobApplicationId: `app-${strId}`,
@@ -434,22 +517,23 @@ export const jobsService = {
               applyDate: meta?.appliedAt ? new Date(meta.appliedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
               applicationStatus: 'applied',
               note: meta?.note || 'Application submitted via Candidate Portal',
+              currentCtc: meta?.currentCtc,
               expectedCtc: meta?.expectedCtc,
               noticePeriod: meta?.noticePeriod,
               job: dummy
                 ? {
-                    jobId: dummy.id,
-                    jobTitle: dummy.title,
-                    companyName: dummy.company,
-                    locations: [dummy.location],
-                    salaryRange: dummy.salaryRange,
-                  }
+                  jobId: dummy.id,
+                  jobTitle: dummy.title,
+                  companyName: dummy.company,
+                  locations: [dummy.location],
+                  salaryRange: dummy.salaryRange,
+                }
                 : undefined,
             });
             existingJobIds.add(strId);
           }
         }
-      } catch {}
+      } catch { }
     }
 
     let statusOverrides: Record<string, { status: string; statusNote?: string; updatedAt?: string }> = {};
@@ -457,7 +541,7 @@ export const jobsService = {
       try {
         const rawOverrides = localStorage.getItem('candidate_status_overrides');
         if (rawOverrides) statusOverrides = JSON.parse(rawOverrides);
-      } catch {}
+      } catch { }
     }
 
     const combined = [...backendApps, ...localApps];
@@ -468,7 +552,7 @@ export const jobsService = {
         const existingRaw = localStorage.getItem('candidate_applied_jobs') || '[]';
         const merged = Array.from(new Set([...JSON.parse(existingRaw), ...appliedIds]));
         localStorage.setItem('candidate_applied_jobs', JSON.stringify(merged));
-      } catch {}
+      } catch { }
     }
 
     return combined.map((item: any): CandidateApplicationDto => {
@@ -497,7 +581,29 @@ export const jobsService = {
       const effectiveRawStatus = override?.status || item.applicationStatus || item.status;
       const effectiveNote = override?.statusNote || item.note;
 
-      const statusInfo = parseApplicationStatus(effectiveRawStatus);
+      let statusInfo = parseApplicationStatus(effectiveRawStatus);
+      let offerExpiresAt: number | undefined;
+
+      if (statusInfo.rawStatus === 'offered') {
+        const timer = getOfferTimerInfo(appKey || jobId, override?.updatedAt || item.updatedAt);
+        if (timer.isExpired) {
+          statusInfo = parseApplicationStatus('closed');
+          if (typeof window !== 'undefined') {
+            try {
+              const rawOv = localStorage.getItem('candidate_status_overrides') || '{}';
+              const ovObj = JSON.parse(rawOv);
+              ovObj[appKey || jobId] = {
+                status: 'closed',
+                statusNote: statusInfo.statusNote,
+                updatedAt: new Date().toISOString(),
+              };
+              localStorage.setItem('candidate_status_overrides', JSON.stringify(ovObj));
+            } catch {}
+          }
+        } else {
+          offerExpiresAt = timer.expiresAt;
+        }
+      }
 
       const empType = nestedJob.employmentType === 0 ? 'Full-time' : nestedJob.employmentType === 1 ? 'Part-time' : nestedJob.employmentType === 2 ? 'Contract' : 'Full-time';
 
@@ -536,6 +642,10 @@ export const jobsService = {
         currentStep: statusInfo.currentStep,
         badgeClass: statusInfo.badgeClass,
         dotColor: statusInfo.dotColor,
+        currentCtc: item.currentSalary || item.currentCtc,
+        expectedCtc: item.expectedSalary || item.expectedCtc,
+        noticePeriod: item.noticePeriod,
+        offerExpiresAt,
       };
     });
   },
@@ -578,26 +688,26 @@ export const jobsService = {
       if (!Array.isArray(apiSaved)) return [];
 
       return apiSaved.map((apiJob: any) => ({
-          id: String(apiJob.jobId || apiJob.id),
-          jobId: String(apiJob.jobId || apiJob.id),
-          title: apiJob.jobTitle || apiJob.title || 'Job Opportunity',
-          company: apiJob.companyName || apiJob.company || 'Voctrum',
-          location: Array.isArray(apiJob.locations)
-            ? apiJob.locations.join(', ')
-            : typeof apiJob.locations === 'string'
-              ? apiJob.locations
-              : 'Remote',
-          tags: [
-            apiJob.employmentType === 0 ? 'Full-time' : apiJob.employmentType === 1 ? 'Part-time' : 'Contract',
-            apiJob.experience || 'Entry Level',
-            apiJob.education || 'Graduate',
-          ],
-          postedDate: apiJob.createdAt ? `Posted ${new Date(apiJob.createdAt).toLocaleDateString()}` : 'Posted recently',
-          applyByDate: apiJob.lastApplicationDate
-            ? `Apply by ${new Date(apiJob.lastApplicationDate).toLocaleDateString()}`
-            : 'Apply by 30 April',
-          salaryRange: apiJob.salaryRange || 'Negotiable',
-        }));
+        id: String(apiJob.jobId || apiJob.id),
+        jobId: String(apiJob.jobId || apiJob.id),
+        title: apiJob.jobTitle || apiJob.title || 'Job Opportunity',
+        company: apiJob.companyName || apiJob.company || 'Voctrum',
+        location: Array.isArray(apiJob.locations)
+          ? apiJob.locations.join(', ')
+          : typeof apiJob.locations === 'string'
+            ? apiJob.locations
+            : 'Remote',
+        tags: [
+          apiJob.employmentType === 0 ? 'Full-time' : apiJob.employmentType === 1 ? 'Part-time' : 'Contract',
+          apiJob.experience || 'Entry Level',
+          apiJob.education || 'Graduate',
+        ],
+        postedDate: apiJob.createdAt ? `Posted ${new Date(apiJob.createdAt).toLocaleDateString()}` : 'Posted recently',
+        applyByDate: apiJob.lastApplicationDate
+          ? `Apply by ${new Date(apiJob.lastApplicationDate).toLocaleDateString()}`
+          : 'Apply by 30 April',
+        salaryRange: apiJob.salaryRange || 'Negotiable',
+      }));
     } catch {
       return [];
     }
@@ -643,7 +753,7 @@ export const jobsService = {
       try {
         const jobRes = await jobsService.getJobById(targetJobId);
         fullJob = jobRes?.payload || jobRes;
-      } catch {}
+      } catch { }
 
       if (!fullJob) {
         const dummy = dummyJobs.find(
@@ -681,7 +791,7 @@ export const jobsService = {
             if (ov?.status) overrideStatus = ov.status;
             if (ov?.statusNote) overrideNote = ov.statusNote;
           }
-        } catch {}
+        } catch { }
 
         try {
           const rawMeta = localStorage.getItem('candidate_application_meta');
@@ -692,7 +802,7 @@ export const jobsService = {
               overrideNote = metaDetails.note;
             }
           }
-        } catch {}
+        } catch { }
       }
 
       const statusInfo = parseApplicationStatus(overrideStatus);
@@ -709,7 +819,8 @@ export const jobsService = {
           currentStep: statusInfo.currentStep,
           badgeClass: statusInfo.badgeClass,
           dotColor: statusInfo.dotColor,
-          expectedCtc: metaDetails?.expectedCtc || match.expectedCtc,
+          currentCtc: metaDetails?.currentCtc || match.currentSalary || match.currentCtc,
+          expectedCtc: metaDetails?.expectedCtc || match.expectedSalary || match.expectedCtc,
           noticePeriod: metaDetails?.noticePeriod || match.noticePeriod,
           note: overrideNote || match.note,
         };
@@ -736,6 +847,7 @@ export const jobsService = {
           currentStep: statusInfo.currentStep,
           badgeClass: statusInfo.badgeClass,
           dotColor: statusInfo.dotColor,
+          currentCtc: metaDetails?.currentCtc,
           expectedCtc: metaDetails?.expectedCtc,
           noticePeriod: metaDetails?.noticePeriod,
           note: overrideNote,
@@ -784,7 +896,7 @@ export const jobsService = {
           updatedAt: new Date().toISOString(),
         };
         localStorage.setItem('candidate_status_overrides', JSON.stringify(overrides));
-      } catch {}
+      } catch { }
 
       try {
         const rawLocal = localStorage.getItem('candidate_local_applications') || '[]';
@@ -805,7 +917,7 @@ export const jobsService = {
         if (changed) {
           localStorage.setItem('candidate_local_applications', JSON.stringify(localApps));
         }
-      } catch {}
+      } catch { }
 
       window.dispatchEvent(
         new CustomEvent('application_status_updated', {

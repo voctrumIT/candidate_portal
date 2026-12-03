@@ -75,7 +75,7 @@ export default function ApplicationDetailPage({
             null;
           if (appMeta) setMeta(appMeta);
         }
-      } catch {}
+      } catch { }
     }
   }, [id, application]);
 
@@ -163,10 +163,10 @@ export default function ApplicationDetailPage({
   const salary = job.salaryRange || application.salaryRange || "Competitive";
   const appliedDateStr = application.applyDate
     ? new Date(application.applyDate).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })
     : "Recently applied";
 
   const appReferenceId = application.jobApplicationId
@@ -221,8 +221,8 @@ export default function ApplicationDetailPage({
         currentStep === 4
           ? "Active Stage"
           : currentStep > 4
-          ? "Completed"
-          : "Upcoming",
+            ? "Completed"
+            : "Upcoming",
       type: "interview",
     },
     {
@@ -354,13 +354,12 @@ export default function ApplicationDetailPage({
                         {/* Left Column: Centered Node Icon + Connecting Line */}
                         <div className="flex w-10 shrink-0 flex-col items-center">
                           <div
-                            className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all ${
-                              isCompleted
-                                ? "bg-[#2f54eb] text-white shadow-md ring-4 ring-blue-500/15"
-                                : isCurrent
+                            className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all ${isCompleted
+                              ? "bg-[#2f54eb] text-white shadow-md ring-4 ring-blue-500/15"
+                              : isCurrent
                                 ? "border-2 border-[#2f54eb] bg-white text-[#2f54eb] shadow-lg ring-4 ring-blue-500/25 dark:bg-[#18181b]"
                                 : "border-2 border-slate-200 bg-white text-slate-400 dark:border-slate-800 dark:bg-[#18181b]"
-                            }`}
+                              }`}
                           >
                             {isCompleted ? (
                               <CheckCircle2 className="h-5 w-5" />
@@ -376,46 +375,41 @@ export default function ApplicationDetailPage({
 
                           {!isLast && (
                             <div
-                              className={`my-1 w-[3px] flex-1 rounded-full transition-colors duration-500 ${
-                                isCompleted
-                                  ? "bg-gradient-to-b from-[#2f54eb] to-indigo-600"
-                                  : "bg-slate-200 dark:bg-slate-800"
-                              }`}
+                              className={`my-1 w-[3px] flex-1 rounded-full transition-colors duration-500 ${isCompleted
+                                ? "bg-gradient-to-b from-[#2f54eb] to-indigo-600"
+                                : "bg-slate-200 dark:bg-slate-800"
+                                }`}
                             />
                           )}
                         </div>
 
                         {/* Stage Details Content */}
                         <div
-                          className={`flex-1 rounded-xl border p-4.5 transition-all ${
-                            !isLast ? "mb-6" : ""
-                          } ${
-                            isCurrent
+                          className={`flex-1 rounded-xl border p-4.5 transition-all ${!isLast ? "mb-6" : ""
+                            } ${isCurrent
                               ? "border-blue-200 bg-blue-50/30 shadow-xs dark:border-blue-900/40 dark:bg-blue-950/10"
                               : "border-slate-100 bg-[#fafbfc] dark:border-slate-800/80 dark:bg-[#1f1f23]"
-                          }`}
+                            }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <h3
-                              className={`text-sm font-bold ${
-                                isCurrent
-                                  ? "text-[#2f54eb] dark:text-blue-400"
-                                  : isCompleted
+                              className={`text-sm font-bold ${isCurrent
+                                ? "text-[#2f54eb] dark:text-blue-400"
+                                : isCompleted
                                   ? "text-slate-900 dark:text-white"
                                   : "text-slate-500 dark:text-slate-400"
-                              }`}
+                                }`}
                             >
                               {stage.title}
                             </h3>
 
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                                isCompleted
-                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                  : isCurrent
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isCompleted
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                : isCurrent
                                   ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 animate-pulse"
                                   : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                              }`}
+                                }`}
                             >
                               {stage.badge}
                             </span>
@@ -577,6 +571,17 @@ export default function ApplicationDetailPage({
                   </span>
                   <p className="mt-0.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
                     {user?.currentLocation || user?.city || location || "Not specified"}
+                  </p>
+                </div>
+
+                {/* Submitted Current CTC */}
+                <div className="rounded-xl border border-slate-100 bg-[#fafbfc] p-3 dark:border-slate-800 dark:bg-[#1f1f23]">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <DollarSign className="h-3 w-3" />
+                    Current CTC
+                  </span>
+                  <p className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {meta?.currentCtc || application.currentCtc || "Not disclosed"}
                   </p>
                 </div>
 

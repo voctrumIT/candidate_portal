@@ -19,6 +19,7 @@ import { useAuth } from "../../context/AuthContext";
 import { jobsService, parseApplicationStatus } from "../../services/jobs";
 import { ApplicationCardSkeleton, JobCardSkeleton } from "../components/Skeleton";
 import { toast } from "../components/Toast";
+import SubmitDetailsModal from "../components/SubmitDetailsModal";
 
 import "swiper/css";
 import "swiper/css/pagination";
@@ -34,13 +35,14 @@ export interface ApplicationItem {
   salary: string;
   appliedDate: string;
   currentStep: number; // 1 to 4
-  status: "Applied" | "In Review" | "Interview" | "Shortlisted" | "Offered" | "Hired" | "Rejected";
+  status: "Applied" | "In Review" | "Interview" | "Shortlisted" | "Offered" | "Hired" | "Rejected" | "Closed";
   rawStatus: string;
   statusLabel: string;
   statusNote: string;
   badgeClass: string;
   dotColor: string;
   interviewDate?: string;
+  offerExpiresAt?: number;
 }
 
 export default function DashboardPage() {
@@ -110,10 +112,71 @@ export default function DashboardPage() {
   );
 }
 
+function formatOfferCountdown(expiresAt?: number, nowMs: number = Date.now()): {
+  isExpired: boolean;
+  isUrgent: boolean;
+  progressPct: number;
+  days: string;
+  hours: string;
+  minutes: string;
+  seconds: string;
+  label: string;
+} {
+  const totalWindowMs = 7 * 24 * 60 * 60 * 1000;
+  if (!expiresAt) {
+    return {
+      isExpired: false,
+      isUrgent: false,
+      progressPct: 100,
+      days: "07",
+      hours: "00",
+      minutes: "00",
+      seconds: "00",
+      label: "7d 0h left",
+    };
+  }
+  const remainingMs = Math.max(0, expiresAt - nowMs);
+  if (remainingMs <= 0) {
+    return {
+      isExpired: true,
+      isUrgent: true,
+      progressPct: 0,
+      days: "00",
+      hours: "00",
+      minutes: "00",
+      seconds: "00",
+      label: "Expired",
+    };
+  }
+
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const d = Math.floor(totalSeconds / 86400);
+  const h = Math.floor((totalSeconds % 86400) / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  const progressPct = Math.min(100, Math.max(0, (remainingMs / totalWindowMs) * 100));
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  return {
+    isExpired: false,
+    isUrgent: d === 0,
+    progressPct,
+    days: pad(d),
+    hours: pad(h),
+    minutes: pad(m),
+    seconds: pad(s),
+    label: d > 0 ? `${d}d ${h}h ${m}m left` : `${h}h ${m}m ${s}s left`,
+  };
+}
+
 function ApplicationStatusSection() {
+  const { user } = useAuth();
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>("All");
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [acceptingApp, setAcceptingApp] = useState<ApplicationItem | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -132,6 +195,7 @@ function ApplicationStatusSection() {
               : statusInfo.status === "Shortlisted" ? "Shortlisted"
               : statusInfo.status === "Offered" ? "Offered"
               : statusInfo.status === "Hired" ? "Hired"
+              : statusInfo.status === "Closed" ? "Closed"
               : statusInfo.status === "Rejected" ? "Rejected"
               : "Applied";
 
@@ -153,6 +217,7 @@ function ApplicationStatusSection() {
               badgeClass: app.badgeClass || statusInfo.badgeClass,
               dotColor: app.dotColor || statusInfo.dotColor,
               interviewDate: app.interviewDate || undefined,
+              offerExpiresAt: app.offerExpiresAt,
             };
           });
           setApplications(mapped);
@@ -165,16 +230,46 @@ function ApplicationStatusSection() {
     };
 
     loadApps();
-    const handleJobApplied = () => {
+    const handleRefresh = () => {
       loadApps();
     };
-    window.addEventListener("job_applied", handleJobApplied);
+    window.addEventListener("job_applied", handleRefresh);
+    window.addEventListener("application_status_updated", handleRefresh);
 
     return () => {
       isMounted = false;
-      window.removeEventListener("job_applied", handleJobApplied);
+      window.removeEventListener("job_applied", handleRefresh);
+      window.removeEventListener("application_status_updated", handleRefresh);
     };
   }, []);
+
+  // Live 7-day offer countdown ticker and automatic closure on expiry
+  useEffect(() => {
+    const hasOffered = applications.some((a) => a.rawStatus === "offered" && a.offerExpiresAt);
+    if (!hasOffered) return;
+
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+
+      applications.forEach((app) => {
+        if (app.rawStatus === "offered" && app.offerExpiresAt && current >= app.offerExpiresAt) {
+          const targetKey = app.jobApplicationId || app.id || app.jobId;
+          jobsService.updateApplicationStatus({
+            applicationIdOrJobId: targetKey,
+            newStatus: "closed",
+            candidateEmail: user?.email,
+            candidateName: user?.name,
+            jobTitle: app.title,
+            companyName: app.company,
+            oldStatus: app.statusLabel,
+          });
+        }
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [applications, user]);
 
   const filteredApps = applications.filter((app) => {
     if (filter === "All") return true;
@@ -295,7 +390,8 @@ function ApplicationStatusSection() {
                   </div>
                 </div>
 
-                {/* Middle Column: Visual 4-Step Progress Tracker */}
+                {/* Middle Column: Visual 4-Step Progress Tracker (hidden once offer stage is reached) */}
+                {app.rawStatus !== "offered" && (
                 <div className="flex-1 max-w-xl">
                   {/* Step Progress Bar */}
                   <div className="relative flex items-center justify-between">
@@ -360,24 +456,124 @@ function ApplicationStatusSection() {
                     )}
                   </div>
                 </div>
+                )}
 
-                {/* Right Column: Status Badge & Action */}
-                <div className="flex items-center justify-between lg:flex-col lg:items-end lg:justify-center gap-3 shrink-0">
-                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badge.classes}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${badge.dotColor}`} />
-                    {badge.label}
-                  </span>
+                {/* Right Column: Status Badge / Accept Offer & Action */}
+                {app.rawStatus === "offered" ? (() => {
+                  const countdown = formatOfferCountdown(app.offerExpiresAt, nowMs);
+                  return (
+                    <div className="flex flex-1 flex-col xl:flex-row xl:items-center xl:justify-end gap-3.5">
+                      <div
+                        className={`relative overflow-hidden rounded-2xl border px-4 py-2.5 shadow-sm transition-all ${
+                          countdown.isUrgent
+                            ? "border-rose-200 bg-gradient-to-br from-rose-50 via-white to-orange-50/80 text-rose-900 dark:border-rose-800/60 dark:from-rose-950/50 dark:via-[#18181b] dark:to-orange-950/30 dark:text-rose-100"
+                            : "border-amber-200/90 bg-gradient-to-br from-amber-50 via-white to-orange-50/70 text-amber-950 dark:border-amber-800/50 dark:from-amber-950/40 dark:via-[#18181b] dark:to-orange-950/20 dark:text-amber-100"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3 mb-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="relative flex h-2 w-2 shrink-0">
+                              <span
+                                className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                                  countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
+                                }`}
+                              />
+                              <span
+                                className={`relative inline-flex h-2 w-2 rounded-full ${
+                                  countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
+                                }`}
+                              />
+                            </span>
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-75">
+                              Offer Expires In
+                            </span>
+                          </div>
+                          <Clock className="h-3.5 w-3.5 animate-pulse opacity-70" />
+                        </div>
 
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href={`/dashboard/applications/${app.jobApplicationId || app.id || app.jobId}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2f54eb] hover:bg-[#2447d8] px-4 py-2 text-xs font-semibold !text-white transition shadow-xs"
-                    >
-                      <span>View Application</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </Link>
+                        <div className="flex items-center justify-center gap-1.5 font-mono tabular-nums">
+                          {[
+                            { val: countdown.days, unit: "Days" },
+                            { val: countdown.hours, unit: "Hrs" },
+                            { val: countdown.minutes, unit: "Min" },
+                            { val: countdown.seconds, unit: "Sec", isSec: true },
+                          ].map((part, i) => (
+                            <div key={part.unit} className="flex items-center gap-1.5">
+                              <div
+                                key={part.isSec ? `${part.unit}-${part.val}` : part.unit}
+                                className={`flex flex-col items-center rounded-xl border px-2.5 py-1 shadow-2xs transition-all ${
+                                  part.isSec
+                                    ? "animate-in fade-in zoom-in-95 duration-200 border-amber-300/80 bg-white dark:border-amber-700/60 dark:bg-black/40"
+                                    : "border-slate-200/80 bg-white/90 dark:border-slate-700/60 dark:bg-black/30"
+                                }`}
+                              >
+                                <span className="text-base sm:text-lg font-black leading-none tracking-tight">
+                                  {part.val}
+                                </span>
+                                <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider opacity-60">
+                                  {part.unit}
+                                </span>
+                              </div>
+                              {i < 3 && (
+                                <span className="text-base font-black opacity-40 animate-pulse">
+                                  :
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Animated Remaining Time Bar */}
+                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                          <div
+                            className={`h-full rounded-full transition-all duration-1000 ${
+                              countdown.isUrgent
+                                ? "bg-gradient-to-r from-rose-500 to-orange-500"
+                                : "bg-gradient-to-r from-amber-500 to-orange-400"
+                            }`}
+                            style={{ width: `${countdown.progressPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setAcceptingApp(app)}
+                          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-6 text-sm font-bold text-white shadow-sm transition hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>Accept Offer</span>
+                        </button>
+
+                        <Link
+                          href={`/dashboard/applications/${app.jobApplicationId || app.id || app.jobId}`}
+                          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#2f54eb] hover:bg-[#2447d8] px-6 text-sm font-semibold !text-white shadow-sm transition hover:scale-[1.02] active:scale-[0.98]"
+                        >
+                          <span>View Application</span>
+                          <ChevronRight className="h-4 w-4 shrink-0" />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })() : (
+                  <div className="flex items-center justify-between lg:flex-col lg:items-end lg:justify-center gap-2.5 shrink-0">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badge.classes}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${badge.dotColor}`} />
+                      {badge.label}
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/dashboard/applications/${app.jobApplicationId || app.id || app.jobId}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#2f54eb] hover:bg-[#2447d8] px-4 py-2 text-xs font-semibold !text-white transition shadow-xs"
+                      >
+                        <span>View Application</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   </div>
-                </div>
+                )}
               </article>
             );
           })
@@ -398,6 +594,26 @@ function ApplicationStatusSection() {
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </div>
+      )}
+
+      {acceptingApp && (
+        <SubmitDetailsModal
+          isOpen={Boolean(acceptingApp)}
+          onClose={() => setAcceptingApp(null)}
+          applicationId={acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId}
+          onSuccess={async () => {
+            const targetKey = acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId;
+            await jobsService.updateApplicationStatus({
+              applicationIdOrJobId: targetKey,
+              newStatus: "hired",
+              candidateEmail: user?.email,
+              candidateName: user?.name,
+              jobTitle: acceptingApp.title,
+              companyName: acceptingApp.company,
+              oldStatus: acceptingApp.statusLabel,
+            });
+          }}
+        />
       )}
     </section>
   );
