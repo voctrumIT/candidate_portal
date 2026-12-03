@@ -135,6 +135,8 @@ export default function BasicDetailsTab() {
     setLoading(true);
     try {
       await profileService.updateProfile({
+        firstName,
+        lastName,
         name: fullName,
         contactNumber,
         addressLine1: addressLine1 || null,

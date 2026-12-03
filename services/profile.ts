@@ -43,6 +43,8 @@ export interface AddressDto {
 
 export interface UpdateCandidateProfileData {
   candidateId?: string;
+  firstName?: string;
+  lastName?: string;
   name?: string;
   email?: string;
   contactNumber?: string | null;
@@ -66,6 +68,8 @@ export interface UpdateCandidateProfileData {
 
 export interface CandidateProfilePayload {
   candidateId: string;
+  firstName?: string;
+  lastName?: string;
   name: string;
   email: string;
   contactNumber?: string | null;
@@ -376,8 +380,15 @@ export const profileService = {
       data.candidateId ||
       (typeof window !== 'undefined' ? localStorage.getItem('candidate_id') || undefined : undefined) ||
       tokenInfo.candidateId;
+    let candidateFirstName =
+      data.firstName !== undefined ? data.firstName.trim() : undefined;
+    let candidateLastName =
+      data.lastName !== undefined ? data.lastName.trim() : undefined;
     let candidateName =
       data.name ||
+      (candidateFirstName || candidateLastName
+        ? [candidateFirstName, candidateLastName].filter(Boolean).join(' ').trim()
+        : undefined) ||
       (typeof window !== 'undefined' ? localStorage.getItem('candidate_name') || undefined : undefined) ||
       tokenInfo.name;
     let candidateContact =
@@ -422,7 +433,18 @@ export const profileService = {
         const current = currentRes?.payload || currentRes;
         if (current) {
           if (!candidateId) candidateId = current.candidateId || current.id;
-          if (!candidateName) candidateName = current.name || current.fullName;
+          if (candidateFirstName === undefined && current.firstName) {
+            candidateFirstName = String(current.firstName).trim();
+          }
+          if (candidateLastName === undefined && current.lastName) {
+            candidateLastName = String(current.lastName).trim();
+          }
+          if (!candidateName) {
+            candidateName =
+              current.name ||
+              current.fullName ||
+              [candidateFirstName, candidateLastName].filter(Boolean).join(' ').trim();
+          }
           if (!candidateContact) candidateContact = current.contactNumber || current.mobile;
           if (!candidateEmail) candidateEmail = current.email;
 
@@ -490,10 +512,21 @@ export const profileService = {
 
     const finalSummary = summaryVal !== undefined ? summaryVal : existingSummary;
 
+    const finalFullName = (
+      candidateName ||
+      [candidateFirstName, candidateLastName].filter(Boolean).join(' ') ||
+      'Candidate'
+    ).trim();
+    const nameParts = finalFullName.split(/\s+/).filter(Boolean);
+    const finalFirstName = (candidateFirstName !== undefined ? candidateFirstName : nameParts[0] || '').trim();
+    const finalLastName = (candidateLastName !== undefined ? candidateLastName : nameParts.slice(1).join(' ') || '').trim();
+
     // Build the consolidated payload matching .NET Candidate update requirements
     const payload: UpdateCandidateProfileData = {
       candidateId: candidateId || undefined,
-      name: (candidateName || 'Candidate').trim(),
+      firstName: finalFirstName || undefined,
+      lastName: finalLastName || undefined,
+      name: finalFullName,
       email: candidateEmail || undefined,
       contactNumber: candidateContact || null,
       addressLine1: addr.addressLine1,

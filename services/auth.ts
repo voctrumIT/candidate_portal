@@ -1,7 +1,9 @@
 import { fetchApi } from '../lib/api';
 
 export interface CandidateRegisterPayload {
-  name: string;
+  firstName: string;
+  lastName: string;
+  name?: string;
   email: string;
   password: string;
   otp: string;

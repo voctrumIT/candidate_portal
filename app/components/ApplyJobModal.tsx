@@ -58,7 +58,8 @@ export default function ApplyJobModal({
 }: ApplyJobModalProps) {
   const { user, tenant } = useAuth();
 
-  const [expectedCtc, setExpectedCtc] = useState("");
+  const [currentSalary, setCurrentSalary] = useState("");
+  const [expectedSalary, setExpectedSalary] = useState("");
   const [noticePeriod, setNoticePeriod] = useState("30 Days (1 Month)");
   const [note, setNote] = useState("");
   const [resumeName, setResumeName] = useState<string | null>(null);
@@ -68,7 +69,8 @@ export default function ApplyJobModal({
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
 
-  const ctcId = useId();
+  const currentSalaryId = useId();
+  const expectedSalaryId = useId();
   const noticeId = useId();
   const noteId = useId();
 
@@ -122,11 +124,16 @@ export default function ApplyJobModal({
   const validate = () => {
     const errs: Record<string, string> = {};
 
-    const cleanCtc = expectedCtc.trim();
-    if (!cleanCtc) {
-      errs.expectedCtc = "Expected CTC is required.";
-    } else if (cleanCtc.length < 2) {
-      errs.expectedCtc = "Please enter a valid salary figure (e.g. 12 LPA or ₹ 12,00,000).";
+    const cleanCurrent = currentSalary.trim();
+    if (!cleanCurrent) {
+      errs.currentSalary = "Current salary is required.";
+    }
+
+    const cleanExpected = expectedSalary.trim();
+    if (!cleanExpected) {
+      errs.expectedSalary = "Expected salary is required.";
+    } else if (cleanExpected.length < 2) {
+      errs.expectedSalary = "Please enter a valid salary figure (e.g. 12 LPA or ₹ 12,00,000).";
     }
 
     if (!noticePeriod.trim()) {
@@ -170,15 +177,15 @@ export default function ApplyJobModal({
       const finalResumeLink =
         resumeUrl || "https://dotnetapi.voctrum.com/resumes/default-candidate-resume.pdf";
 
-      // Build structured application note combining CTC, Notice Period, and user's note
-      const formattedNote = `[Expected CTC: ${expectedCtc.trim()} | Notice Period: ${noticePeriod.trim()}]\n\n${note.trim()}`;
-
-      // Submit application
+      // Submit application with expectedSalary, currentSalary, noticePeriod, resumeLink, and note
       await jobsService.applyForJob({
         jobId,
         tenantId: activeTenantId,
         resumeLink: finalResumeLink,
-        note: formattedNote.slice(0, 195),
+        note: note.trim(),
+        expectedSalary: expectedSalary.trim(),
+        currentSalary: currentSalary.trim(),
+        noticePeriod: noticePeriod.trim(),
         candidateId,
       });
 
@@ -191,7 +198,10 @@ export default function ApplyJobModal({
             jobId: String(jobId),
             jobTitle,
             companyName: jobCompany,
-            expectedCtc: expectedCtc.trim(),
+            currentSalary: currentSalary.trim(),
+            expectedSalary: expectedSalary.trim(),
+            currentCtc: currentSalary.trim(),
+            expectedCtc: expectedSalary.trim(),
             noticePeriod: noticePeriod.trim(),
             note: note.trim(),
             appliedAt: new Date().toISOString(),
@@ -215,7 +225,10 @@ export default function ApplyJobModal({
               salaryRange: salaryRange || "Competitive",
               applyDate: new Date().toISOString().split("T")[0],
               applicationStatus: "applied",
-              expectedCtc: expectedCtc.trim(),
+              currentSalary: currentSalary.trim(),
+              expectedSalary: expectedSalary.trim(),
+              currentCtc: currentSalary.trim(),
+              expectedCtc: expectedSalary.trim(),
               noticePeriod: noticePeriod.trim(),
               note: note.trim(),
             });
@@ -243,7 +256,7 @@ export default function ApplyJobModal({
             candidateName,
             jobTitle,
             companyName: jobCompany,
-            expectedCtc: expectedCtc.trim(),
+            expectedCtc: expectedSalary.trim(),
             noticePeriod: noticePeriod.trim(),
           });
         } catch (emailErr) {
@@ -340,43 +353,83 @@ export default function ApplyJobModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
-          {/* 1. Expected CTC */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor={ctcId}
-                className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
-              >
-                Expected CTC (Annual Salary) <span className="text-red-500">*</span>
-              </label>
-              <span className="text-[11px] text-slate-400">Gross annual remuneration</span>
+          {/* 1. Current Salary & Expected Salary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor={currentSalaryId}
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                >
+                  Current Salary <span className="text-red-500">*</span>
+                </label>
+                <span className="text-[11px] text-slate-400">Annual CTC</span>
+              </div>
+
+              <div className="relative">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                  <IndianRupee className="h-4 w-4 text-[#2f54eb]" />
+                </div>
+                <input
+                  id={currentSalaryId}
+                  type="text"
+                  value={currentSalary}
+                  onChange={(e) => {
+                    setCurrentSalary(e.target.value);
+                    if (fieldErrors.currentSalary) {
+                      setFieldErrors((prev) => ({ ...prev, currentSalary: "" }));
+                    }
+                  }}
+                  placeholder="e.g. 8 LPA or 0 (Fresher)"
+                  className={`h-11 w-full rounded-xl border bg-white dark:bg-[#1f1f23] pl-10 pr-4 text-sm text-slate-900 dark:text-white outline-none transition focus:ring-2 focus:ring-[#2f54eb]/20 ${
+                    fieldErrors.currentSalary
+                      ? "border-rose-400 focus:border-rose-500"
+                      : "border-slate-200 dark:border-slate-700 focus:border-[#2f54eb]"
+                  }`}
+                />
+              </div>
+              {fieldErrors.currentSalary && (
+                <p className="mt-1 text-xs font-medium text-rose-500 pl-1">{fieldErrors.currentSalary}</p>
+              )}
             </div>
 
-            <div className="relative">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                <IndianRupee className="h-4 w-4 text-[#2f54eb]" />
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor={expectedSalaryId}
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                >
+                  Expected Salary <span className="text-red-500">*</span>
+                </label>
+                <span className="text-[11px] text-slate-400">Annual CTC</span>
               </div>
-              <input
-                id={ctcId}
-                type="text"
-                value={expectedCtc}
-                onChange={(e) => {
-                  setExpectedCtc(e.target.value);
-                  if (fieldErrors.expectedCtc) {
-                    setFieldErrors((prev) => ({ ...prev, expectedCtc: "" }));
-                  }
-                }}
-                placeholder="e.g. 12 LPA or ₹ 12,00,000 / year"
-                className={`h-11 w-full rounded-xl border bg-white dark:bg-[#1f1f23] pl-10 pr-4 text-sm text-slate-900 dark:text-white outline-none transition focus:ring-2 focus:ring-[#2f54eb]/20 ${
-                  fieldErrors.expectedCtc
-                    ? "border-rose-400 focus:border-rose-500"
-                    : "border-slate-200 dark:border-slate-700 focus:border-[#2f54eb]"
-                }`}
-              />
+
+              <div className="relative">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                  <IndianRupee className="h-4 w-4 text-[#2f54eb]" />
+                </div>
+                <input
+                  id={expectedSalaryId}
+                  type="text"
+                  value={expectedSalary}
+                  onChange={(e) => {
+                    setExpectedSalary(e.target.value);
+                    if (fieldErrors.expectedSalary) {
+                      setFieldErrors((prev) => ({ ...prev, expectedSalary: "" }));
+                    }
+                  }}
+                  placeholder="e.g. 12 LPA or ₹ 12,00,000"
+                  className={`h-11 w-full rounded-xl border bg-white dark:bg-[#1f1f23] pl-10 pr-4 text-sm text-slate-900 dark:text-white outline-none transition focus:ring-2 focus:ring-[#2f54eb]/20 ${
+                    fieldErrors.expectedSalary
+                      ? "border-rose-400 focus:border-rose-500"
+                      : "border-slate-200 dark:border-slate-700 focus:border-[#2f54eb]"
+                  }`}
+                />
+              </div>
+              {fieldErrors.expectedSalary && (
+                <p className="mt-1 text-xs font-medium text-rose-500 pl-1">{fieldErrors.expectedSalary}</p>
+              )}
             </div>
-            {fieldErrors.expectedCtc && (
-              <p className="mt-1 text-xs font-medium text-rose-500 pl-1">{fieldErrors.expectedCtc}</p>
-            )}
           </div>
 
           {/* 2. Notice Period */}

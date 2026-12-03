@@ -94,7 +94,9 @@ export default function RegisterPage() {
   const [step, setStep] = useState<RegisterStep>(0);
 
   // Step 0: Initial Register
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [contactNumber, setContactNumber] = useState("");
@@ -173,11 +175,15 @@ export default function RegisterPage() {
 
   const validateStep0 = () => {
     const errs: Record<string, string> = {};
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      errs.name = "Full name is required.";
-    } else if (trimmedName.length < 3) {
-      errs.name = "Full name must be at least 3 characters.";
+    const trimmedFirst = firstName.trim();
+    const trimmedLast = lastName.trim();
+    if (!trimmedFirst) {
+      errs.firstName = "First name is required.";
+    } else if (trimmedFirst.length < 2) {
+      errs.firstName = "First name must be at least 2 characters.";
+    }
+    if (!trimmedLast) {
+      errs.lastName = "Last name is required.";
     }
 
     const trimmedEmail = email.trim();
@@ -275,7 +281,9 @@ export default function RegisterPage() {
     try {
       // Register candidate account with OTP verification
       const res = await authService.register({
-        name: name.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        name: fullName,
         email: email.trim(),
         password,
         otp: cleanOtp,
@@ -306,7 +314,9 @@ export default function RegisterPage() {
         try {
           await profileService.updateProfile({
             candidateId: candidateId,
-            name: name.trim(),
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            name: fullName,
             contactNumber: contactNumber.trim(),
           });
         } catch (updateErr) {
@@ -379,7 +389,7 @@ export default function RegisterPage() {
       // Validation: Verify if the name entered during registration matches the resume
       const nameValidation = validateResumeCandidateName(
         parsed.fullText || parsed.rawTextPreview || "",
-        name
+        fullName
       );
 
       if (!nameValidation.matches) {
@@ -388,7 +398,7 @@ export default function RegisterPage() {
         setResumeParseNotice(null);
         const errorMsg =
           nameValidation.reason ||
-          `The name on the uploaded resume does not match your registered name ("${name}"). Please ensure you upload your own resume.`;
+          `The name on the uploaded resume does not match your registered name ("${fullName}"). Please ensure you upload your own resume.`;
         setError(errorMsg);
         toast.error("Resume Verification Failed", errorMsg);
         return;
@@ -673,10 +683,15 @@ export default function RegisterPage() {
       <AuthHeader />
       {step === 0 ? (
         <GetStarted
-          name={name}
-          setName={(v) => {
-            setName(v);
-            if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: "" }));
+          firstName={firstName}
+          setFirstName={(v) => {
+            setFirstName(v);
+            if (fieldErrors.firstName) setFieldErrors((prev) => ({ ...prev, firstName: "" }));
+          }}
+          lastName={lastName}
+          setLastName={(v) => {
+            setLastName(v);
+            if (fieldErrors.lastName) setFieldErrors((prev) => ({ ...prev, lastName: "" }));
           }}
           email={email}
           setEmail={(v) => {
@@ -985,8 +1000,10 @@ function GetStarted({
   onVerifyOtpAndRegister,
   onResendOtp,
   onBackToEdit,
-  name = "",
-  setName,
+  firstName = "",
+  setFirstName,
+  lastName = "",
+  setLastName,
   email = "",
   setEmail,
   password = "",
@@ -1009,8 +1026,10 @@ function GetStarted({
   onVerifyOtpAndRegister: () => void;
   onResendOtp: () => void;
   onBackToEdit: () => void;
-  name?: string;
-  setName?: (v: string) => void;
+  firstName?: string;
+  setFirstName?: (v: string) => void;
+  lastName?: string;
+  setLastName?: (v: string) => void;
   email?: string;
   setEmail?: (v: string) => void;
   password?: string;
@@ -1034,13 +1053,13 @@ function GetStarted({
   // Live registration setup progress percentage
   const formPercentage = useMemo(() => {
     let pct = 0;
-    if (name.trim().length >= 3) pct += 20;
+    if (firstName.trim().length >= 2 && lastName.trim().length >= 1) pct += 20;
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) pct += 20;
     if (password.length >= 6) pct += 20;
     if (/^[+]?[\d\s-]{7,20}$/.test(contactNumber.trim())) pct += 20;
     if (agreedToTerms) pct += 20;
     return pct;
-  }, [name, email, password, contactNumber, agreedToTerms]);
+  }, [firstName, lastName, email, password, contactNumber, agreedToTerms]);
 
   // Password strength meter
   const passwordStrength = useMemo(() => {
@@ -1211,17 +1230,30 @@ function GetStarted({
                 </div>
               </div>
 
-              {/* Full Name */}
-              <div className="mt-4">
-                <LineInput
-                  icon={<User className="h-5 w-5" />}
-                  placeholder="Full Name *"
-                  value={name}
-                  onChange={(e) => setName?.(e.target.value)}
-                />
-                {fieldErrors.name && (
-                  <p className="mt-1 text-xs text-rose-500 font-medium pl-1">{fieldErrors.name}</p>
-                )}
+              {/* First Name & Last Name */}
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <LineInput
+                    icon={<User className="h-5 w-5" />}
+                    placeholder="First Name *"
+                    value={firstName}
+                    onChange={(e) => setFirstName?.(e.target.value)}
+                  />
+                  {fieldErrors.firstName && (
+                    <p className="mt-1 text-xs text-rose-500 font-medium pl-1">{fieldErrors.firstName}</p>
+                  )}
+                </div>
+                <div>
+                  <LineInput
+                    icon={<User className="h-5 w-5" />}
+                    placeholder="Last Name *"
+                    value={lastName}
+                    onChange={(e) => setLastName?.(e.target.value)}
+                  />
+                  {fieldErrors.lastName && (
+                    <p className="mt-1 text-xs text-rose-500 font-medium pl-1">{fieldErrors.lastName}</p>
+                  )}
+                </div>
               </div>
 
               {/* Email Address */}

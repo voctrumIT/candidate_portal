@@ -15,15 +15,38 @@ import {
   DollarSign,
   Hourglass,
   ArrowRight,
+  CheckCircle2,
 } from "lucide-react";
-import { jobsService, CandidateApplicationDto, parseApplicationStatus } from "../../../../services/jobs";
+import { jobsService, parseApplicationStatus } from "../../../../services/jobs";
 import { useAuth } from "../../../../context/AuthContext";
+import SubmitDetailsModal from "../../../components/SubmitDetailsModal";
+
+function formatOfferCountdown(expiresAt?: number, nowMs: number = Date.now()): {
+  isExpired: boolean;
+  label: string;
+} {
+  if (!expiresAt) return { isExpired: false, label: "7d 0h left" };
+  const remainingMs = Math.max(0, expiresAt - nowMs);
+  if (remainingMs <= 0) return { isExpired: true, label: "Expired" };
+
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (days > 0) return { isExpired: false, label: `${days}d ${hours}h ${minutes}m left` };
+  if (hours > 0) return { isExpired: false, label: `${hours}h ${minutes}m ${seconds}s left` };
+  return { isExpired: false, label: `${minutes}m ${seconds}s left` };
+}
 
 export default function AppliedJobsTab() {
   const router = useRouter();
   const { user } = useAuth();
   const [applications, setApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [acceptingApp, setAcceptingApp] = useState<any | null>(null);
 
   const loadApplications = async () => {
     try {
@@ -52,6 +75,36 @@ export default function AppliedJobsTab() {
       window.removeEventListener("application_status_updated", handleUpdate);
     };
   }, []);
+
+  useEffect(() => {
+    const hasOffered = applications.some((a) => {
+      const st = String(a.rawStatus || a.applicationStatus || a.status || "").toLowerCase();
+      return st === "offered" && a.offerExpiresAt;
+    });
+    if (!hasOffered) return;
+
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      applications.forEach((app) => {
+        const st = String(app.rawStatus || app.applicationStatus || app.status || "").toLowerCase();
+        if (st === "offered" && app.offerExpiresAt && current >= app.offerExpiresAt) {
+          const targetKey = app.jobApplicationId || app.id || app.jobId;
+          jobsService.updateApplicationStatus({
+            applicationIdOrJobId: targetKey,
+            newStatus: "closed",
+            candidateEmail: user?.email,
+            candidateName: user?.name,
+            jobTitle: app.title || app.job?.jobTitle,
+            companyName: app.company || app.job?.companyName,
+            oldStatus: app.statusLabel,
+          });
+        }
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [applications, user]);
 
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a1a1a] p-6 shadow-xs">
@@ -135,18 +188,35 @@ export default function AppliedJobsTab() {
                         <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-[#2f54eb] transition">
                           {app.title || app.job?.jobTitle || "Job Opportunity"}
                         </h3>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                            app.badgeClass || statusInfo.badgeClass
-                          }`}
-                        >
+                        {statusInfo.rawStatus === "offered" ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setAcceptingApp(app)}
+                              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 hover:bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white shadow-xs transition cursor-pointer"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              <span>Accept Offer</span>
+                            </button>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300">
+                              <Clock className="h-3 w-3" />
+                              {formatOfferCountdown(app.offerExpiresAt, nowMs).label}
+                            </span>
+                          </div>
+                        ) : (
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              app.dotColor || statusInfo.dotColor
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                              app.badgeClass || statusInfo.badgeClass
                             }`}
-                          />
-                          {app.statusLabel || statusInfo.statusLabel}
-                        </span>
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                app.dotColor || statusInfo.dotColor
+                              }`}
+                            />
+                            {app.statusLabel || statusInfo.statusLabel}
+                          </span>
+                        )}
                       </div>
 
                       <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
@@ -205,6 +275,26 @@ export default function AppliedJobsTab() {
           </div>
         )}
       </div>
+
+      {acceptingApp && (
+        <SubmitDetailsModal
+          isOpen={Boolean(acceptingApp)}
+          onClose={() => setAcceptingApp(null)}
+          applicationId={acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId}
+          onSuccess={async () => {
+            const targetKey = acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId;
+            await jobsService.updateApplicationStatus({
+              applicationIdOrJobId: targetKey,
+              newStatus: "hired",
+              candidateEmail: user?.email,
+              candidateName: user?.name,
+              jobTitle: acceptingApp.title || acceptingApp.job?.jobTitle,
+              companyName: acceptingApp.company || acceptingApp.job?.companyName,
+              oldStatus: acceptingApp.statusLabel,
+            });
+          }}
+        />
+      )}
     </div>
   );
 }
