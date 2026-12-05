@@ -28,6 +28,7 @@ export interface ApplicationItem {
   id: string;
   jobId: string;
   jobApplicationId?: string;
+  tenantId?: string;
   title: string;
   company: string;
   location: string;
@@ -601,6 +602,9 @@ function ApplicationStatusSection() {
           isOpen={Boolean(acceptingApp)}
           onClose={() => setAcceptingApp(null)}
           applicationId={acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId}
+          jobId={acceptingApp.jobId}
+          candidateId={user?.id}
+          tenantId={acceptingApp.tenantId}
           onSuccess={async () => {
             const targetKey = acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId;
             await jobsService.updateApplicationStatus({

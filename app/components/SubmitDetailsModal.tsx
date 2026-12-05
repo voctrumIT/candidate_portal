@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "./Toast";
+import { jobsService } from "../../services/jobs";
 
 export interface CandidateDetailsFormData {
   // Personal Details
@@ -58,6 +59,9 @@ interface SubmitDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   applicationId: string;
+  jobId?: string;
+  candidateId?: string;
+  tenantId?: string;
   onSuccess?: (formData: CandidateDetailsFormData) => void | Promise<void>;
 }
 
@@ -112,6 +116,9 @@ export default function SubmitDetailsModal({
   isOpen,
   onClose,
   applicationId,
+  jobId,
+  candidateId,
+  tenantId,
   onSuccess,
 }: SubmitDetailsModalProps) {
   const [formData, setFormData] = useState<CandidateDetailsFormData>(initialFormState);
@@ -198,6 +205,14 @@ export default function SubmitDetailsModal({
 
     setSubmitting(true);
     try {
+      await jobsService.acceptOfferAndSubmitDetails({
+        applicationId,
+        jobId,
+        candidateId,
+        tenantId,
+        formData,
+      });
+
       if (typeof window !== "undefined") {
         localStorage.setItem(
           `candidate_submitted_details_${applicationId}`,
@@ -214,6 +229,11 @@ export default function SubmitDetailsModal({
         "Your offer has been accepted and your details have been saved."
       );
       onClose();
+    } catch (err: any) {
+      toast.error(
+        "Submission Failed",
+        err?.message || "Failed to save your onboarding details. Please try again."
+      );
     } finally {
       setSubmitting(false);
     }
