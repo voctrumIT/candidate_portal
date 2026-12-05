@@ -1,5 +1,6 @@
 import { fetchApi } from '../lib/api';
 import { emailService } from './email';
+import { profileService } from './profile';
 import { dummyJobs } from '../app/jobs/data';
 
 function getCandidateId(): string | null {
@@ -115,8 +116,19 @@ export function getOfferTimerInfo(appKey: string, updatedAt?: string): {
   return { sentAt, expiresAt, remainingMs, isExpired, remainingLabel };
 }
 
-export function parseApplicationStatus(rawStatus?: string) {
-  const normalized = String(rawStatus || 'applied').trim().toLowerCase();
+export function parseApplicationStatus(rawStatus?: string | number) {
+  const numericMap: Record<string, string> = {
+    '0': 'applied',
+    '1': 'pending',
+    '2': 'reviewing',
+    '3': 'shortlisted',
+    '4': 'interview',
+    '5': 'offered',
+    '6': 'rejected',
+    '7': 'hired',
+  };
+  const rawStr = String(rawStatus ?? 'applied').trim().toLowerCase();
+  const normalized = numericMap[rawStr] || rawStr;
 
   switch (normalized) {
     case 'interview':
@@ -961,5 +973,61 @@ export const jobsService = {
       emailDispatched,
       emailMessage,
     };
+  },
+
+  acceptOfferAndSubmitDetails: async (params: {
+    applicationId: string;
+    jobId?: string;
+    candidateId?: string;
+    tenantId?: string;
+    formData: Record<string, any>;
+  }) => {
+    const { applicationId, jobId, candidateId, tenantId, formData } = params;
+    const resolvedCandidateId = candidateId || getCandidateId() || undefined;
+    const resolvedTenantId =
+      tenantId ||
+      (typeof window !== 'undefined' ? localStorage.getItem('tenant_id') || undefined : undefined);
+
+    // 1. Persist full onboarding details to the server-side onboarding store
+    const res = await fetchApi('/api/onboarding/submit', {
+      method: 'POST',
+      body: JSON.stringify({
+        applicationId,
+        jobId,
+        candidateId: resolvedCandidateId,
+        tenantId: resolvedTenantId,
+        formData,
+      }),
+    });
+
+    // 2. Best-effort sync of supported profile fields to the .NET Candidate profile API
+    try {
+      const fullName = [formData.firstName, formData.middleName, formData.lastName]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean)
+        .join(' ');
+      const addressLine1 = [formData.buildingNo, formData.street]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean)
+        .join(', ');
+
+      await profileService.updateProfile({
+        candidateId: resolvedCandidateId,
+        firstName: String(formData.firstName || '').trim() || undefined,
+        lastName: String(formData.lastName || '').trim() || undefined,
+        name: fullName || undefined,
+        email: String(formData.email || '').trim() || undefined,
+        contactNumber: String(formData.phone || '').trim() || undefined,
+        addressLine1: addressLine1 || undefined,
+        city: String(formData.city || '').trim() || undefined,
+        state: String(formData.state || '').trim() || undefined,
+        country: String(formData.country || '').trim() || undefined,
+        postalCode: String(formData.zipCode || '').trim() || undefined,
+      });
+    } catch (profileErr) {
+      console.warn('Profile sync during offer acceptance notice:', profileErr);
+    }
+
+    return res;
   },
 };
