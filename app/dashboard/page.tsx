@@ -390,8 +390,8 @@ function ApplicationStatusSection() {
                   </div>
                 </div>
 
-                {/* Middle Column: Visual 4-Step Progress Tracker (hidden once offer stage is reached) */}
-                {app.rawStatus !== "offered" && (
+                {/* Middle Column: Visual 4-Step Progress Tracker (hidden once offer stage is reached or accepted) */}
+                {app.rawStatus !== "offered" && app.rawStatus !== "hired" && (
                 <div className="flex-1 max-w-xl">
                   {/* Step Progress Bar */}
                   <div className="relative flex items-center justify-between">
@@ -556,7 +556,22 @@ function ApplicationStatusSection() {
                       </div>
                     </div>
                   );
-                })() : (
+                })() : app.rawStatus === "hired" ? (
+                  <div className="flex flex-1 flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
+                    <span className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-bold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>{badge.label}</span>
+                    </span>
+
+                    <Link
+                      href={`/dashboard/jobs/${app.jobId || app.id}`}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#2f54eb] hover:bg-[#2447d8] px-6 text-sm font-semibold !text-white shadow-sm transition hover:scale-[1.01] active:scale-[0.99]"
+                    >
+                      <span>Job Details</span>
+                      <ChevronRight className="h-4 w-4 shrink-0" />
+                    </Link>
+                  </div>
+                ) : (
                   <div className="flex items-center justify-between lg:flex-col lg:items-end lg:justify-center gap-2.5 shrink-0">
                     <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badge.classes}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${badge.dotColor}`} />
@@ -603,7 +618,7 @@ function ApplicationStatusSection() {
           applicationId={acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId}
           onSuccess={async () => {
             const targetKey = acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId;
-            await jobsService.updateApplicationStatus({
+            const res = await jobsService.updateApplicationStatus({
               applicationIdOrJobId: targetKey,
               newStatus: "hired",
               candidateEmail: user?.email,
@@ -612,6 +627,23 @@ function ApplicationStatusSection() {
               companyName: acceptingApp.company,
               oldStatus: acceptingApp.statusLabel,
             });
+            setApplications((prev) =>
+              prev.map((item) =>
+                (item.jobApplicationId || item.id || item.jobId) === targetKey
+                  ? {
+                      ...item,
+                      status: "Hired",
+                      rawStatus: "hired",
+                      statusLabel: res.statusInfo.statusLabel,
+                      statusNote: res.statusNote,
+                      currentStep: res.statusInfo.currentStep,
+                      badgeClass: res.statusInfo.badgeClass,
+                      dotColor: res.statusInfo.dotColor,
+                      offerExpiresAt: undefined,
+                    }
+                  : item
+              )
+            );
           }}
         />
       )}

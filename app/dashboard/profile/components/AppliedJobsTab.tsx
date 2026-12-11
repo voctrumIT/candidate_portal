@@ -261,10 +261,14 @@ export default function AppliedJobsTab() {
 
                     <div className="flex items-center self-end sm:self-center shrink-0">
                       <Link
-                        href={`/dashboard/applications/${targetAppId}`}
+                        href={
+                          statusInfo.rawStatus === "hired"
+                            ? `/dashboard/jobs/${app.jobId || app.id}`
+                            : `/dashboard/applications/${targetAppId}`
+                        }
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[#2f54eb] px-4 py-2 text-xs font-semibold !text-white transition hover:bg-[#2447d8] shadow-xs"
                       >
-                        <span>View Application</span>
+                        <span>{statusInfo.rawStatus === "hired" ? "Job Details" : "View Application"}</span>
                         <ChevronRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
