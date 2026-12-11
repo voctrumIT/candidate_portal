@@ -323,6 +323,36 @@ export default function ApplicationDetailPage({
         </div>
 
         {/* 2-Column Main Content Section */}
+        {statusInfo.rawStatus === "hired" ? (
+          <div className="mt-8 rounded-2xl border border-emerald-200/80 bg-white p-8 shadow-sm dark:border-emerald-900/40 dark:bg-[#18181b]">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300">
+                    Offer Accepted
+                  </span>
+                  <h2 className="mt-2 text-xl font-extrabold text-slate-900 dark:text-white">
+                    {jobTitle}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {companyName} • {location}
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href={`/dashboard/jobs/${application.jobId || job.jobId || id}`}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2f54eb] hover:bg-[#2447d8] px-6 text-sm font-semibold !text-white shadow-sm transition"
+              >
+                <span>Job Details</span>
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        ) : (
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
           {/* LEFT: VERTICAL BAR APPLICATION FLOW & STAGES */}
           <div className="space-y-8">
@@ -660,6 +690,7 @@ export default function ApplicationDetailPage({
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
