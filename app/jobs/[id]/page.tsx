@@ -10,6 +10,7 @@ import { JobDetailSkeleton, JobCardSkeleton } from '../../components/Skeleton';
 import Link from 'next/link';
 import { jobsService } from '../../../services/jobs';
 import { isHtml } from '../../components/JobOverviewRenderer';
+import { formatJobSalary } from '../../../lib/formatSalary';
 
 function mapApiJobToJobListing(apiJob: any) {
   if (!apiJob) return null;
@@ -63,7 +64,7 @@ function mapApiJobToJobListing(apiJob: any) {
     tags: tagsList.length > 0 ? tagsList : ["Remote", "Full-time"],
     postedDate: apiJob.createdAt ? `Posted ${new Date(apiJob.createdAt).toLocaleDateString()}` : "Posted recently",
     applyByDate: apiJob.lastApplicationDate ? `Apply by ${new Date(apiJob.lastApplicationDate).toLocaleDateString()}` : "Apply by 30 April",
-    salaryRange: apiJob.salaryRange ? (apiJob.salaryRange.includes("$") || apiJob.salaryRange.includes("₹") ? apiJob.salaryRange : `₹${apiJob.salaryRange}k/yr`) : "Negotiable",
+    salaryRange: formatJobSalary(apiJob.salaryRange),
     overview: overviewText,
     responsibilities: responsibilitiesList,
     qualifications: qualificationsList,

@@ -227,8 +227,16 @@ function isGuid(val: string): boolean {
 }
 
 export const jobsService = {
-  getJobs: async () => {
-    return fetchApi('/api/Candidate/jobs', {
+  getJobs: async (params?: { search?: string; location?: string; page?: number; pageSize?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.search?.trim()) query.set('search', params.search.trim());
+    if (params?.location?.trim() && params.location.trim().toLowerCase() !== 'all') {
+      query.set('location', params.location.trim());
+    }
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+    const qs = query.toString();
+    return fetchApi(`/api/Candidate/jobs${qs ? `?${qs}` : ''}`, {
       method: 'GET',
     });
   },

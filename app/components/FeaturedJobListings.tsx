@@ -10,6 +10,7 @@ import 'swiper/css';
 import 'swiper/css/pagination';
 import { Autoplay, Pagination } from 'swiper/modules';
 import { jobsService } from '../../services/jobs';
+import { formatJobSalary } from '../../lib/formatSalary';
 import { useAuth } from '../../context/AuthContext';
 import { JobCardSkeleton } from './Skeleton';
 import { toast } from './Toast';
@@ -45,13 +46,7 @@ export default function FeaturedJobListings() {
                 ? j.employmentType
                 : 'Full-time';
 
-            const salary = j.expectedSalary
-              ? `₹${j.expectedSalary}`
-              : j.salaryRange
-              ? (j.salaryRange.includes('$') || j.salaryRange.includes('₹')
-                  ? j.salaryRange
-                  : `₹${j.salaryRange}k/yr`)
-              : 'Negotiable';
+            const salary = formatJobSalary(j.expectedSalary || j.salaryRange);
 
             return {
               id: String(j.jobId || j.id || `pref-${index}`),

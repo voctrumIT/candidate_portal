@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, use } from "react";
-import { MapPin, Clock, Calendar, Wallet, Bookmark, Share2 } from "lucide-react";
+import { MapPin, Clock, Calendar, Wallet, Bookmark } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import JobCard from "../../../jobs/components/JobCard";
@@ -11,6 +11,7 @@ import { toast } from "../../../components/Toast";
 import { jobsService } from "../../../../services/jobs";
 import { useAuth } from "../../../../context/AuthContext";
 import JobOverviewRenderer, { isHtml } from "../../../components/JobOverviewRenderer";
+import { formatJobSalary } from "../../../../lib/formatSalary";
 
 function mapApiJobToJobListing(apiJob: any) {
   if (!apiJob) return null;
@@ -64,7 +65,7 @@ function mapApiJobToJobListing(apiJob: any) {
     tags: tagsList.length > 0 ? tagsList : ["Remote", "Full-time"],
     postedDate: apiJob.createdAt ? `Posted ${new Date(apiJob.createdAt).toLocaleDateString()}` : "Posted recently",
     applyByDate: apiJob.lastApplicationDate ? `Apply by ${new Date(apiJob.lastApplicationDate).toLocaleDateString()}` : "Apply by 30 April",
-    salaryRange: apiJob.salaryRange ? (apiJob.salaryRange.includes("$") || apiJob.salaryRange.includes("₹") ? apiJob.salaryRange : `₹${apiJob.salaryRange}k/yr`) : "Negotiable",
+    salaryRange: formatJobSalary(apiJob.salaryRange),
     overview: overviewText,
     responsibilities: responsibilitiesList,
     qualifications: qualificationsList,
@@ -265,12 +266,6 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
           >
             {isSaved ? "Saved" : "Save for Later"}
             <Bookmark className={`h-4 w-4 ${isSaved ? "fill-white text-white" : ""}`} />
-          </button>
-          <button
-            type="button"
-            className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-          >
-            <Share2 className="h-5 w-5" />
           </button>
         </div>
       </div>

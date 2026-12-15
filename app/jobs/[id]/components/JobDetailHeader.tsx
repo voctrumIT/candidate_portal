@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { MapPin, Clock, CalendarDays, Wallet, ExternalLink, Bookmark, Share2, Loader2, BadgeCheck } from 'lucide-react';
+import { MapPin, Clock, CalendarDays, Wallet, ExternalLink, Bookmark, Loader2, BadgeCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -175,13 +175,6 @@ export default function JobDetailHeader({ job }: { job: JobListing }) {
           >
             {isSaved ? "Saved" : "Save for Later"}
             <Bookmark className={`h-4 w-4 ${isSaved ? "fill-white text-white" : ""}`} />
-          </button>
-
-          <button
-            type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700"
-          >
-            <Share2 className="h-4 w-4" />
           </button>
         </div>
         {message && (

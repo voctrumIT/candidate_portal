@@ -2,7 +2,6 @@
 
 import React from "react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaXTwitter, FaYoutube, FaGithub } from "react-icons/fa6";
-import { Globe } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { toast } from "./Toast";
 
@@ -11,31 +10,84 @@ interface TenantSocialLinksProps {
   iconSize?: "sm" | "md";
 }
 
+function normalizeSocialUrl(raw?: string | null): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "#" || trimmed.toLowerCase() === "null" || trimmed.toLowerCase() === "undefined") {
+    return null;
+  }
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  if (trimmed.includes(".")) {
+    return `https://${trimmed}`;
+  }
+  return null;
+}
+
+function parseSocialMap(rawSocial: any): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (!rawSocial) return map;
+
+  let source = rawSocial;
+  if (typeof source === "string") {
+    try {
+      source = JSON.parse(source);
+    } catch {
+      return map;
+    }
+  }
+
+  if (Array.isArray(source)) {
+    for (const item of source) {
+      if (item && typeof item === "object") {
+        const key = String(item.platform || item.name || item.type || "").toLowerCase().trim();
+        const val = item.url || item.link || item.href;
+        if (key && typeof val === "string") {
+          map[key] = val;
+        }
+      }
+    }
+    return map;
+  }
+
+  if (typeof source === "object") {
+    for (const [k, v] of Object.entries(source)) {
+      if (typeof v === "string" && v.trim()) {
+        map[k.toLowerCase().trim()] = v.trim();
+      }
+    }
+  }
+  return map;
+}
+
 export default function TenantSocialLinks({ className = "", iconSize = "md" }: TenantSocialLinksProps) {
   const { tenant } = useAuth();
-
   const companyName = tenant?.companyName || "the organization";
 
-  // Resolve links from tenant fields
-  const socialData = tenant?.socialLinks || {};
-  const twitterUrl = tenant?.twitterUrl || (typeof socialData === "object" ? socialData.twitter || socialData.x : undefined);
-  const facebookUrl = tenant?.facebookUrl || (typeof socialData === "object" ? socialData.facebook : undefined);
-  const instagramUrl = tenant?.instagramUrl || (typeof socialData === "object" ? socialData.instagram : undefined);
-  const linkedinUrl = tenant?.linkedinUrl || (typeof socialData === "object" ? socialData.linkedin : undefined);
-  const youtubeUrl = tenant?.youtubeUrl || (typeof socialData === "object" ? socialData.youtube : undefined);
-  const githubUrl = tenant?.githubUrl || (typeof socialData === "object" ? socialData.github : undefined);
+  const socialMap = parseSocialMap(tenant?.socialLinks || tenant?.socialMedia);
 
-  const handleClick = (e: React.MouseEvent, platformName: string, url?: string | null) => {
-    e.preventDefault();
-    if (url && typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"))) {
-      window.open(url, "_blank", "noopener,noreferrer");
-    } else {
-      toast.info("Link Not Provided", `${platformName} link has not been provided by ${companyName}.`);
-    }
-  };
+  const twitterUrl = normalizeSocialUrl(
+    tenant?.twitterUrl || tenant?.xUrl || socialMap.twitter || socialMap.x || socialMap.twitterurl
+  );
+  const facebookUrl = normalizeSocialUrl(
+    tenant?.facebookUrl || socialMap.facebook || socialMap.facebookurl
+  );
+  const instagramUrl = normalizeSocialUrl(
+    tenant?.instagramUrl || socialMap.instagram || socialMap.instagramurl
+  );
+  const linkedinUrl = normalizeSocialUrl(
+    tenant?.linkedinUrl || tenant?.linkedInUrl || socialMap.linkedin || socialMap.linkedinurl
+  );
+  const youtubeUrl = normalizeSocialUrl(
+    tenant?.youtubeUrl || socialMap.youtube || socialMap.youtubeurl
+  );
+  const githubUrl = normalizeSocialUrl(
+    tenant?.githubUrl || socialMap.github || socialMap.githuburl
+  );
 
   const isSmall = iconSize === "sm";
-  const btnSize = isSmall ? "h-7 w-7" : "h-[30px] w-[30px]";
+  const btnSize = isSmall ? "h-7 w-7" : "h-[32px] w-[32px]";
   const iconClass = isSmall ? "h-3.5 w-3.5" : "h-[14px] w-[14px]";
 
   const platforms = [
@@ -65,7 +117,6 @@ export default function TenantSocialLinks({ className = "", iconSize = "md" }: T
     },
   ];
 
-  // If tenant has additional platforms, add them dynamically
   if (youtubeUrl) {
     platforms.push({
       name: "YouTube",
@@ -87,15 +138,32 @@ export default function TenantSocialLinks({ className = "", iconSize = "md" }: T
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
       {platforms.map((p) => {
-        const hasLink = Boolean(p.url && typeof p.url === "string" && (p.url.startsWith("http://") || p.url.startsWith("https://")));
+        if (p.url) {
+          return (
+            <a
+              key={p.name}
+              href={p.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Visit ${companyName} on ${p.name}`}
+              aria-label={`Visit ${companyName} on ${p.name}`}
+              className={`grid ${btnSize} place-items-center rounded-full ${p.bg} transition shadow-2xs hover:scale-105 active:scale-95`}
+            >
+              {p.icon}
+            </a>
+          );
+        }
+
         return (
           <button
             key={p.name}
             type="button"
-            onClick={(e) => handleClick(e, p.name, p.url)}
-            title={hasLink ? `Visit ${companyName} on ${p.name}` : `${p.name} (Link not provided)`}
+            onClick={() =>
+              toast.info("Link Not Provided", `${p.name} link has not been provided by ${companyName}.`)
+            }
+            title={`${p.name} (Link not provided)`}
             aria-label={p.name}
-            className={`grid ${btnSize} place-items-center rounded-full ${p.bg} transition shadow-2xs hover:scale-105 active:scale-95 cursor-pointer`}
+            className={`grid ${btnSize} place-items-center rounded-full ${p.bg} opacity-75 transition shadow-2xs hover:opacity-100 hover:scale-105 active:scale-95 cursor-pointer`}
           >
             {p.icon}
           </button>
@@ -104,4 +172,3 @@ export default function TenantSocialLinks({ className = "", iconSize = "md" }: T
     </div>
   );
 }
-
