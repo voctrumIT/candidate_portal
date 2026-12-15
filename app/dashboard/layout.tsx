@@ -320,41 +320,9 @@ function DashboardFooter() {
   const { tenant } = useAuth();
   const companyName = tenant?.companyName || "Voctrum";
 
-  const columns = [
-    ["Company", "About Us", "Careers", "Partners"],
-    ["Job Seekers", "Browse Jobs", "Featured Jobs", "Saved Jobs", "Resume Builder"],
-    ["Resources", "Privacy & Security", "Help Center", "FAQs", "Blog"],
-  ];
-
-  const getDashboardLinkHref = (name: string) => {
-    switch (name) {
-      case "About Us":
-        return "/about";
-      case "Careers":
-      case "Browse Jobs":
-      case "Featured Jobs":
-        return "/dashboard/jobs";
-      case "Partners":
-        return "/partners";
-      case "Saved Jobs":
-        return "/dashboard/my-jobs";
-      case "Resume Builder":
-        return "/dashboard/resume-builder";
-      case "Privacy & Security":
-        return "/about";
-      case "Help Center":
-      case "FAQs":
-        return "/help-center";
-      case "Blog":
-        return "/blog";
-      default:
-        return "/dashboard";
-    }
-  };
-
   return (
     <footer className="bg-[#172a78] dark:bg-[#0f172a] px-10 py-10 text-white mt-auto border-t dark:border-slate-800">
-      <div className="grid gap-12 lg:grid-cols-[1.15fr_1.5fr]">
+      <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
         <div>
           <Link href="/" title="Go to main homepage" className="inline-block">
             <div className="rounded-2xl bg-white px-4 py-2.5 shadow-sm inline-flex items-center justify-center gap-3">
@@ -381,31 +349,15 @@ function DashboardFooter() {
           <p className="mt-2 text-sm text-white/85 dark:text-slate-300">
             Connecting talent with the right opportunities at {companyName}
           </p>
-          <div className="mt-7 flex max-w-lg gap-4">
-            <input
-              placeholder="Enter your email for job alerts"
-              className="h-12 min-w-0 flex-1 rounded-lg bg-white dark:bg-slate-800 px-4 text-sm text-slate-900 dark:text-white outline-none dark:border dark:border-slate-700"
-            />
-            <button className="h-12 rounded-lg bg-white dark:bg-[#2f54eb] px-7 text-sm font-bold text-blue-800 dark:text-white transition hover:bg-slate-50 dark:hover:bg-[#2447d8]">
-              Subscribe
-            </button>
-          </div>
         </div>
-        <div className="grid gap-9 sm:grid-cols-3">
-          {columns.map(([title, ...links]) => (
-            <div key={title}>
-              <h3 className="text-lg font-black">{title}</h3>
-              <ul className="mt-7 space-y-4 text-sm text-white/75 dark:text-slate-400">
-                {links.map((link) => (
-                  <li key={link}>
-                    <Link href={getDashboardLinkHref(link)} className="transition hover:text-white">
-                      {link}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className="flex w-full max-w-md gap-4">
+          <input
+            placeholder="Enter your email for job alerts"
+            className="h-12 min-w-0 flex-1 rounded-lg bg-white dark:bg-slate-800 px-4 text-sm text-slate-900 dark:text-white outline-none dark:border dark:border-slate-700"
+          />
+          <button className="h-12 shrink-0 rounded-lg bg-white dark:bg-[#2f54eb] px-7 text-sm font-bold text-blue-800 dark:text-white transition hover:bg-slate-50 dark:hover:bg-[#2447d8]">
+            Subscribe
+          </button>
         </div>
       </div>
       <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/20 pt-8 text-xs text-white/60 dark:text-slate-400 sm:flex-row">

@@ -6,6 +6,7 @@ import JobCard from "../../jobs/components/JobCard";
 import Pagination from "../../jobs/components/Pagination";
 import { JobCardSkeleton } from "../../components/Skeleton";
 import { jobsService } from "../../../services/jobs";
+import { formatJobSalary } from "../../../lib/formatSalary";
 
 export default function DashboardJobsPage() {
   const [jobs, setJobs] = useState<any[]>([]);
@@ -25,16 +26,29 @@ export default function DashboardJobsPage() {
 
   useEffect(() => {
     let isMounted = true;
-    const fetchJobs = async () => {
+    const fetchSaved = async () => {
       try {
-        setLoading(true);
-        const [data, savedList] = await Promise.all([
-          jobsService.getJobs(),
-          jobsService.getSavedJobs(),
-        ]);
+        const savedList = await jobsService.getSavedJobs();
         if (isMounted) {
           setSavedIds(savedList.map((s: any) => String(s.jobId || s.id)));
         }
+      } catch {}
+    };
+    fetchSaved();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const timer = setTimeout(async () => {
+      try {
+        setLoading(true);
+        const data = await jobsService.getJobs({
+          search: searchQuery,
+          location: selectedLocation,
+        });
         const apiJobs = data?.payload?.jobs || (Array.isArray(data) ? data : []);
         if (apiJobs && Array.isArray(apiJobs) && isMounted) {
           const mappedJobs = apiJobs.map((apiJob: any) => {
@@ -56,7 +70,7 @@ export default function DashboardJobsPage() {
               createdAt: apiJob.createdAt,
               postedDate: apiJob.createdAt ? `Posted ${new Date(apiJob.createdAt).toLocaleDateString()}` : 'Posted recently',
               applyByDate: apiJob.lastApplicationDate ? `Apply by ${new Date(apiJob.lastApplicationDate).toLocaleDateString()}` : 'Apply by 30 April',
-              salaryRange: apiJob.salaryRange ? (apiJob.salaryRange.includes('$') || apiJob.salaryRange.includes('₹') ? apiJob.salaryRange : `₹${apiJob.salaryRange}k/yr`) : 'Negotiable',
+              salaryRange: formatJobSalary(apiJob.salaryRange),
               overview: apiJob.jobDescription || apiJob.overview || 'We are looking for a passionate professional to join our team.',
               responsibilities: resp,
               qualifications: qual,
@@ -73,13 +87,13 @@ export default function DashboardJobsPage() {
           setLoading(false);
         }
       }
-    };
-    fetchJobs();
+    }, searchQuery ? 300 : 0);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [searchQuery, selectedLocation]);
 
   // Dynamically extract available options
   const availableRoles = useMemo(() => {

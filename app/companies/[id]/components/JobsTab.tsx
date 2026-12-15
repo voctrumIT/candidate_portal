@@ -5,6 +5,7 @@ import CompanyJobFilters from "./CompanyJobFilters";
 import JobCard from "../../../jobs/components/JobCard";
 import { JobCardSkeleton } from "../../../components/Skeleton";
 import { jobsService } from "../../../../services/jobs";
+import { formatJobSalary } from "../../../../lib/formatSalary";
 
 export default function JobsTab() {
   const [jobs, setJobs] = useState<any[]>([]);
@@ -36,7 +37,7 @@ export default function JobsTab() {
               ].filter(Boolean),
               postedDate: apiJob.createdAt ? `Posted ${new Date(apiJob.createdAt).toLocaleDateString()}` : 'Posted recently',
               applyByDate: apiJob.lastApplicationDate ? `Apply by ${new Date(apiJob.lastApplicationDate).toLocaleDateString()}` : 'Apply by 30 April',
-              salaryRange: apiJob.salaryRange ? (apiJob.salaryRange.includes('$') || apiJob.salaryRange.includes('₹') ? apiJob.salaryRange : `₹${apiJob.salaryRange}k/yr`) : 'Negotiable',
+              salaryRange: formatJobSalary(apiJob.salaryRange),
               overview: apiJob.jobDescription || apiJob.overview || 'We are looking for a passionate professional to join our team.',
               responsibilities: resp,
               qualifications: qual,

@@ -1,19 +1,32 @@
 'use client';
 
-import { MapPin, Search, Star } from 'lucide-react';
+import { MapPin, Search, Star, Briefcase, Loader2, X, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
-import { useState, useEffect } from 'react';
+import { jobsService } from '../../services/jobs';
+import { formatJobSalary } from '../../lib/formatSalary';
+import { useState, useEffect, useRef } from 'react';
+
+interface JobSuggestion {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  salaryRange: string;
+}
 
 export default function HeroSection() {
   const router = useRouter();
   const { user, tenant, tenantLoading } = useAuth();
   const [token, setToken] = useState<string | null>(null);
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [searchLocation, setSearchLocation] = useState('');
+  const [suggestions, setSuggestions] = useState<JobSuggestion[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const [logoSrc, setLogoSrc] = useState<string>('/common/logo.png');
 
   useEffect(() => {
@@ -35,11 +48,81 @@ export default function HeroSection() {
     }
   }, [tenant?.logoUrl]);
 
+  // Close suggestions dropdown on outside click or Escape
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSuggestions(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  // Fetch live job suggestions via GET /api/Candidate/jobs?search=...
+  useEffect(() => {
+    const query = searchKeyword.trim();
+    if (!query) {
+      setSuggestions([]);
+      setLoadingSuggestions(false);
+      return;
+    }
+
+    let isMounted = true;
+    const timer = setTimeout(async () => {
+      try {
+        setLoadingSuggestions(true);
+        const data = await jobsService.getJobs({ search: query });
+        const apiJobs = data?.payload?.jobs || (Array.isArray(data) ? data : []);
+        if (!isMounted || !Array.isArray(apiJobs)) return;
+
+        const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+        const mapped: JobSuggestion[] = apiJobs
+          .map((j: any) => {
+            const loc = Array.isArray(j.locations)
+              ? j.locations.join(', ')
+              : typeof j.locations === 'string'
+                ? j.locations
+                : j.location || 'Remote';
+            return {
+              id: String(j.jobId || j.id || ''),
+              title: j.jobTitle || j.title || 'Job Opportunity',
+              company: j.companyName || j.company || tenant?.companyName || 'Voctrum',
+              location: loc || 'Remote',
+              salaryRange: formatJobSalary(j.salaryRange),
+              _searchText: `${j.jobTitle || j.title || ''} ${j.companyName || ''} ${loc} ${Array.isArray(j.skills) ? j.skills.join(' ') : j.skills || ''}`.toLowerCase(),
+            };
+          })
+          .filter((item: any) => terms.every((t) => item._searchText.includes(t)))
+          .slice(0, 6);
+
+        setSuggestions(mapped);
+      } catch (err) {
+        console.warn('Could not fetch job suggestions:', err);
+        if (isMounted) setSuggestions([]);
+      } finally {
+        if (isMounted) setLoadingSuggestions(false);
+      }
+    }, 250);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [searchKeyword, tenant?.companyName]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowSuggestions(false);
     const params = new URLSearchParams();
     if (searchKeyword.trim()) params.set('search', searchKeyword.trim());
-    if (searchLocation.trim()) params.set('location', searchLocation.trim());
     const query = params.toString();
     router.push(query ? `/jobs?${query}` : '/jobs');
   };
@@ -116,42 +199,130 @@ export default function HeroSection() {
               {description}
             </p>
 
-            {/* SEARCH BAR */}
-            <form
-              onSubmit={handleSearch}
-              className="mt-8 flex flex-col gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a1a1a] p-2 shadow-sm sm:flex-row sm:items-center sm:rounded-full"
-            >
-              <label className="flex items-center gap-3 px-4 sm:flex-1 cursor-text">
-                <Search size={18} className="flex-shrink-0 text-blue-700 dark:text-blue-400" aria-hidden />
-                <input
-                  type="text"
-                  value={searchKeyword}
-                  onChange={(e) => setSearchKeyword(e.target.value)}
-                  placeholder="Job title, skills, keywords..."
-                  className="h-12 min-w-0 w-full bg-transparent text-sm outline-none !text-black dark:!text-white placeholder:text-gray-600 dark:placeholder:text-slate-400"
-                />
-              </label>
+              {/* SEARCH BAR WITH LIVE SUGGESTIONS */}
+              <div ref={searchBoxRef} className="relative mt-8 max-w-2xl">
+                <form
+                  onSubmit={handleSearch}
+                  className="flex flex-col gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a1a1a] p-2 shadow-sm sm:flex-row sm:items-center sm:rounded-full focus-within:ring-2 focus-within:ring-blue-600/20 focus-within:border-blue-600 transition"
+                >
+                  <label className="flex flex-1 items-center gap-3 px-4 cursor-text">
+                    <Search size={18} className="flex-shrink-0 text-blue-700 dark:text-blue-400" aria-hidden />
+                    <input
+                      type="text"
+                      value={searchKeyword}
+                      onFocus={() => {
+                        if (searchKeyword.trim()) setShowSuggestions(true);
+                      }}
+                      onChange={(e) => {
+                        setSearchKeyword(e.target.value);
+                        setShowSuggestions(true);
+                      }}
+                      placeholder="Search jobs by title, skills, or keywords..."
+                      className="h-12 min-w-0 w-full bg-transparent text-sm outline-none !text-black dark:!text-white placeholder:text-gray-500 dark:placeholder:text-slate-400"
+                    />
+                    {searchKeyword && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchKeyword('');
+                          setSuggestions([]);
+                          setShowSuggestions(false);
+                        }}
+                        aria-label="Clear search"
+                        className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </label>
 
-              <div className="hidden h-8 w-[1px] bg-slate-200 dark:bg-slate-700 sm:block" />
+                  <button
+                    type="submit"
+                    className="flex-shrink-0 h-12 rounded-xl sm:rounded-full bg-blue-700 hover:bg-blue-800 transition px-8 text-sm font-bold text-white shadow-sm cursor-pointer"
+                  >
+                    Search Jobs
+                  </button>
+                </form>
 
-              <label className="flex items-center gap-3 px-4 sm:flex-1 cursor-text">
-                <MapPin size={18} className="flex-shrink-0 text-blue-700 dark:text-blue-400" aria-hidden />
-                <input
-                  type="text"
-                  value={searchLocation}
-                  onChange={(e) => setSearchLocation(e.target.value)}
-                  placeholder="Enter location or Remote"
-                  className="h-12 min-w-0 w-full bg-transparent text-sm outline-none !text-black dark:!text-white placeholder:text-gray-600 dark:placeholder:text-slate-400"
-                />
-              </label>
+                {/* Suggestions Popover */}
+                {showSuggestions && searchKeyword.trim().length > 0 && (
+                  <div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl dark:border-slate-700 dark:bg-[#18181b] animate-in fade-in slide-in-from-top-1 duration-150">
+                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800">
+                      <span>
+                        {loadingSuggestions
+                          ? 'Searching jobs...'
+                          : `${suggestions.length} Matching Job${suggestions.length === 1 ? '' : 's'}`}
+                      </span>
+                      {loadingSuggestions && <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />}
+                    </div>
 
-              <button
-                type="submit"
-                className="flex-shrink-0 h-12 rounded-[22px] bg-blue-700 hover:bg-blue-800 transition px-8 text-sm font-bold text-white shadow-sm cursor-pointer"
-              >
-                Search Jobs
-              </button>
-            </form>
+                  {!loadingSuggestions && suggestions.length === 0 ? (
+                  <div className="px-4 py-6 text-center">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      No matching jobs found for &ldquo;{searchKeyword.trim()}&rdquo;.
+                    </p>
+                    <Link
+                      href="/jobs"
+                      onClick={() => setShowSuggestions(false)}
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline dark:text-blue-400"
+                    >
+                      <span>Browse all open positions</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-80 overflow-y-auto">
+                    {suggestions.map((job) => (
+                      <li key={job.id}>
+                        <Link
+                          href={isLoggedIn ? `/dashboard/jobs/${job.id}` : `/jobs/${job.id}`}
+                          onClick={() => setShowSuggestions(false)}
+                          className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-blue-50/60 dark:hover:bg-slate-800/60"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400">
+                              <Briefcase className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                                {job.title}
+                              </p>
+                              <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                                <span className="font-medium text-slate-700 dark:text-slate-300">{job.company}</span>
+                                <span>•</span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  <MapPin className="h-3 w-3 text-slate-400" />
+                                  {job.location}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+
+                          <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            {job.salaryRange}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {suggestions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSuggestions(false);
+                      router.push(`/jobs?search=${encodeURIComponent(searchKeyword.trim())}`);
+                    }}
+                    className="flex w-full items-center justify-between border-t border-slate-100 bg-slate-50/80 px-4 py-2.5 text-xs font-bold text-blue-700 transition hover:bg-blue-50 dark:border-slate-800 dark:bg-slate-900/60 dark:text-blue-400 dark:hover:bg-slate-800"
+                  >
+                    <span>View all results for &ldquo;{searchKeyword.trim()}&rdquo;</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              )}
+            </div>
 
             {/* Register or Profile CTA + Rating */}
             <div className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-center">

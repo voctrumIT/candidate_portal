@@ -1,6 +1,7 @@
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import AboutHeroSection from './components/AboutHeroSection';
+import TenantDetailsSection from './components/TenantDetailsSection';
 import WhatWeOfferSection from './components/WhatWeOfferSection';
 import WhyChooseUsSection from './components/WhyChooseUsSection';
 
@@ -14,6 +15,7 @@ export default function AboutPage() {
     <main className="pt-20">
       <Navbar />
       <AboutHeroSection />
+      <TenantDetailsSection />
       <WhatWeOfferSection />
       <WhyChooseUsSection />
       <Footer />

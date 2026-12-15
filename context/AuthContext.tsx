@@ -182,13 +182,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             location,
             rating: typeof data.rating === "number" && data.rating > 0 ? data.rating : 4.8,
             addresses: data.addresses || [],
-            socialLinks: data.socialLinks || {},
-            facebookUrl: data.facebookUrl || data.facebook || null,
-            twitterUrl: data.twitterUrl || data.twitter || data.xUrl || null,
-            linkedinUrl: data.linkedinUrl || data.linkedin || null,
-            instagramUrl: data.instagramUrl || data.instagram || null,
-            youtubeUrl: data.youtubeUrl || data.youtube || null,
-            githubUrl: data.githubUrl || data.github || null,
+            socialLinks: data.socialLinks || data.socialMedia || tenantData.socialLinks || {},
+            facebookUrl: data.facebookUrl || data.facebook || tenantData.facebookUrl || null,
+            twitterUrl: data.twitterUrl || data.twitter || data.xUrl || tenantData.twitterUrl || null,
+            linkedinUrl: data.linkedinUrl || data.linkedInUrl || data.linkedin || tenantData.linkedinUrl || null,
+            instagramUrl: data.instagramUrl || data.instagram || tenantData.instagramUrl || null,
+            youtubeUrl: data.youtubeUrl || data.youtube || tenantData.youtubeUrl || null,
+            githubUrl: data.githubUrl || data.github || tenantData.githubUrl || null,
           };
         }
       } catch (err) {

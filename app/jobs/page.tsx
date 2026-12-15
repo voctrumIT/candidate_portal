@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import JobSearchHero from './components/JobSearchHero';
@@ -8,17 +9,22 @@ import JobCard from './components/JobCard';
 import Pagination from './components/Pagination';
 import { JobCardSkeleton } from '../components/Skeleton';
 import { jobsService } from '../../services/jobs';
+import { formatJobSalary } from '../../lib/formatSalary';
 import { Briefcase } from 'lucide-react';
 
-export default function JobsPage() {
+function JobsPageContent() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get('search') || "";
+  const initialLocation = searchParams.get('location') || "All";
+
   const [jobs, setJobs] = useState<any[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter states
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedRole, setSelectedRole] = useState("All");
-  const [selectedLocation, setSelectedLocation] = useState("All");
+  const [selectedLocation, setSelectedLocation] = useState(initialLocation);
   const [selectedDate, setSelectedDate] = useState("All");
   const [selectedExperience, setSelectedExperience] = useState("All");
 
@@ -26,18 +32,40 @@ export default function JobsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
 
+  // Sync URL query params if navigated from Homepage search
+  useEffect(() => {
+    const qSearch = searchParams.get('search') || "";
+    const qLoc = searchParams.get('location') || "All";
+    setSearchQuery(qSearch);
+    setSelectedLocation(qLoc);
+    setCurrentPage(1);
+  }, [searchParams]);
+
   useEffect(() => {
     let isMounted = true;
-    const fetchJobs = async () => {
+    const fetchSaved = async () => {
       try {
-        setLoading(true);
-        const [data, savedList] = await Promise.all([
-          jobsService.getJobs(),
-          jobsService.getSavedJobs(),
-        ]);
+        const savedList = await jobsService.getSavedJobs();
         if (isMounted) {
           setSavedIds(savedList.map((s: any) => String(s.jobId || s.id)));
         }
+      } catch {}
+    };
+    fetchSaved();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const timer = setTimeout(async () => {
+      try {
+        setLoading(true);
+        const data = await jobsService.getJobs({
+          search: searchQuery,
+          location: selectedLocation,
+        });
         const apiJobs = data?.payload?.jobs || (Array.isArray(data) ? data : []);
         if (apiJobs && Array.isArray(apiJobs) && isMounted) {
           const mappedJobs = apiJobs.map((apiJob: any) => {
@@ -59,7 +87,7 @@ export default function JobsPage() {
               createdAt: apiJob.createdAt,
               postedDate: apiJob.createdAt ? `Posted ${new Date(apiJob.createdAt).toLocaleDateString()}` : 'Posted recently',
               applyByDate: apiJob.lastApplicationDate ? `Apply by ${new Date(apiJob.lastApplicationDate).toLocaleDateString()}` : 'Apply by 30 April',
-              salaryRange: apiJob.salaryRange ? (apiJob.salaryRange.includes('$') || apiJob.salaryRange.includes('₹') ? apiJob.salaryRange : `₹${apiJob.salaryRange}k/yr`) : 'Negotiable',
+              salaryRange: formatJobSalary(apiJob.salaryRange),
               overview: apiJob.jobDescription || apiJob.overview || 'We are looking for a passionate professional to join our team.',
               responsibilities: resp,
               qualifications: qual,
@@ -76,13 +104,13 @@ export default function JobsPage() {
           setLoading(false);
         }
       }
-    };
-    fetchJobs();
+    }, searchQuery ? 300 : 0);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [searchQuery, selectedLocation]);
 
   // Dynamically extract available filter options from the jobs list
   const availableRoles = useMemo(() => {
@@ -324,5 +352,13 @@ export default function JobsPage() {
       
       <Footer />
     </main>
+  );
+}
+
+export default function JobsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white dark:bg-[#1a1a1a]" />}>
+      <JobsPageContent />
+    </Suspense>
   );
 }
