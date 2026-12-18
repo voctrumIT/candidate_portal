@@ -107,6 +107,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
+  const clearCandidateSessionStorage = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const keysToRemove = [
+      "candidate_token",
+      "candidate_id",
+      "candidate_user_id",
+      "candidate_name",
+      "candidate_email",
+      "candidate_contact",
+      "candidate_profile_cache",
+      "candidate_address",
+      "candidate_active_resume_id",
+      "candidate_active_resume_name",
+      "candidate_active_resume_url",
+      "candidate_active_resume",
+      "candidate_active_resume_owner_id",
+      "candidate_active_resume_updated_at",
+      "candidate_about_me",
+      "candidate_work_experience",
+      "candidate_applied_jobs",
+      "candidate_local_applications",
+      "candidate_application_meta",
+      "candidate_status_overrides",
+      "candidate_offer_timers",
+      "candidate_saved_jobs",
+    ];
+    keysToRemove.forEach((key) => localStorage.removeItem(key));
+    window.dispatchEvent(new Event("storage"));
+    window.dispatchEvent(new CustomEvent("active_resume_updated"));
+  }, []);
+
   const fetchTenant = async () => {
     if (typeof window === "undefined") return;
     try {
@@ -116,6 +147,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (urlTenant) {
         const normalizedTenantId = urlTenant.replace(/^["']|["']$/g, "").trim();
         if (normalizedTenantId) {
+          const previousTenantId = localStorage.getItem("tenant_id")?.replace(/^["']|["']$/g, "").trim();
+          if (previousTenantId && previousTenantId !== normalizedTenantId) {
+            clearCandidateSessionStorage();
+            setUser(null);
+            if (window.location.pathname.startsWith("/dashboard")) {
+              window.location.replace("/login");
+            }
+          }
           localStorage.setItem("tenant_id", normalizedTenantId);
           document.cookie = `erp_tenant_id=${normalizedTenantId}; path=/; max-age=31536000; SameSite=Lax`;
 
@@ -338,13 +377,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (err: any) {
         console.error("Failed to fetch profile", err);
-        // Only clear user on explicit 401 Unauthorized so transient errors don't wipe active profile state
-        if (err?.status === 401) {
-          if (typeof window !== "undefined") {
-            localStorage.removeItem("candidate_token");
-            localStorage.removeItem("candidate_profile_cache");
-          }
+        // Only clear user on explicit 401/403 Unauthorized so transient errors don't wipe active profile state
+        if (err?.status === 401 || err?.status === 403) {
+          clearCandidateSessionStorage();
           setUser(null);
+          if (typeof window !== "undefined" && window.location.pathname.startsWith("/dashboard")) {
+            window.location.replace("/login");
+          }
         }
       } finally {
         setLoading(false);
@@ -354,31 +393,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     inFlightProfilePromise.current = task;
     return task;
-  }, []);
+  }, [clearCandidateSessionStorage]);
 
   const logout = useCallback(() => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("candidate_token");
-      localStorage.removeItem("candidate_id");
-      localStorage.removeItem("candidate_profile_cache");
-      localStorage.removeItem("candidate_address");
-      localStorage.removeItem("candidate_active_resume_id");
-      localStorage.removeItem("candidate_active_resume_name");
-      localStorage.removeItem("candidate_active_resume_url");
-      localStorage.removeItem("candidate_active_resume");
-      localStorage.removeItem("candidate_active_resume_owner_id");
-      localStorage.removeItem("candidate_active_resume_updated_at");
-      localStorage.removeItem("candidate_about_me");
-      localStorage.removeItem("candidate_work_experience");
-      localStorage.removeItem("candidate_applied_jobs");
-      localStorage.removeItem("candidate_local_applications");
-      window.dispatchEvent(new Event("storage"));
-      window.dispatchEvent(new CustomEvent("active_resume_updated"));
-    }
+    clearCandidateSessionStorage();
     setUser(null);
     toast.info("Signed Out", "You have been safely signed out of your account.");
-    router.push("/login");
-  }, [router]);
+    if (typeof window !== "undefined") {
+      window.location.replace("/login");
+    } else {
+      router.replace("/login");
+    }
+  }, [clearCandidateSessionStorage, router]);
 
   useEffect(() => {
     fetchTenant();

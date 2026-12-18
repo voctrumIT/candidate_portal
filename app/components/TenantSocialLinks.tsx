@@ -1,9 +1,8 @@
 "use client";
 
 import React from "react";
-import { FaFacebookF, FaInstagram, FaLinkedinIn, FaXTwitter, FaYoutube, FaGithub } from "react-icons/fa6";
+import { FaFacebookF, FaInstagram, FaLinkedinIn, FaXTwitter, FaYoutube, FaGithub, FaGlobe } from "react-icons/fa6";
 import { useAuth } from "../../context/AuthContext";
-import { toast } from "./Toast";
 
 interface TenantSocialLinksProps {
   className?: string;
@@ -65,26 +64,29 @@ export default function TenantSocialLinks({ className = "", iconSize = "md" }: T
   const { tenant } = useAuth();
   const companyName = tenant?.companyName || "the organization";
 
-  const socialMap = parseSocialMap(tenant?.socialLinks || tenant?.socialMedia);
+  const socialMap = parseSocialMap(
+    tenant?.socialLinks || tenant?.socialMedia || tenant?.socialUrls || tenant?.socials || tenant?.links
+  );
 
   const twitterUrl = normalizeSocialUrl(
-    tenant?.twitterUrl || tenant?.xUrl || socialMap.twitter || socialMap.x || socialMap.twitterurl
+    tenant?.twitterUrl || tenant?.xUrl || tenant?.twitter || socialMap.twitter || socialMap.x || socialMap.twitterurl
   );
   const facebookUrl = normalizeSocialUrl(
-    tenant?.facebookUrl || socialMap.facebook || socialMap.facebookurl
+    tenant?.facebookUrl || tenant?.facebook || socialMap.facebook || socialMap.facebookurl
   );
   const instagramUrl = normalizeSocialUrl(
-    tenant?.instagramUrl || socialMap.instagram || socialMap.instagramurl
+    tenant?.instagramUrl || tenant?.instagram || socialMap.instagram || socialMap.instagramurl
   );
   const linkedinUrl = normalizeSocialUrl(
-    tenant?.linkedinUrl || tenant?.linkedInUrl || socialMap.linkedin || socialMap.linkedinurl
+    tenant?.linkedinUrl || tenant?.linkedInUrl || tenant?.linkedin || tenant?.linkedIn || socialMap.linkedin || socialMap.linkedinurl
   );
   const youtubeUrl = normalizeSocialUrl(
-    tenant?.youtubeUrl || socialMap.youtube || socialMap.youtubeurl
+    tenant?.youtubeUrl || tenant?.youtube || socialMap.youtube || socialMap.youtubeurl
   );
   const githubUrl = normalizeSocialUrl(
-    tenant?.githubUrl || socialMap.github || socialMap.githuburl
+    tenant?.githubUrl || tenant?.github || socialMap.github || socialMap.githuburl
   );
+  const websiteUrl = normalizeSocialUrl(tenant?.websiteUrl);
 
   const isSmall = iconSize === "sm";
   const btnSize = isSmall ? "h-7 w-7" : "h-[32px] w-[32px]";
@@ -115,60 +117,48 @@ export default function TenantSocialLinks({ className = "", iconSize = "md" }: T
       bg: "bg-[#0A66C2] text-white hover:opacity-85",
       icon: <FaLinkedinIn className={iconClass} />,
     },
-  ];
-
-  if (youtubeUrl) {
-    platforms.push({
+    {
       name: "YouTube",
       url: youtubeUrl,
       bg: "bg-[#FF0000] text-white hover:opacity-85",
       icon: <FaYoutube className={iconClass} />,
-    });
-  }
-
-  if (githubUrl) {
-    platforms.push({
+    },
+    {
       name: "GitHub",
       url: githubUrl,
       bg: "bg-[#24292e] text-white hover:opacity-85",
       icon: <FaGithub className={iconClass} />,
+    },
+  ].filter((p): p is typeof p & { url: string } => Boolean(p.url));
+
+  if (platforms.length === 0 && websiteUrl) {
+    platforms.push({
+      name: "Website",
+      url: websiteUrl,
+      bg: "bg-[#2f54eb] text-white hover:opacity-85",
+      icon: <FaGlobe className={iconClass} />,
     });
+  }
+
+  if (platforms.length === 0) {
+    return null;
   }
 
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      {platforms.map((p) => {
-        if (p.url) {
-          return (
-            <a
-              key={p.name}
-              href={p.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={`Visit ${companyName} on ${p.name}`}
-              aria-label={`Visit ${companyName} on ${p.name}`}
-              className={`grid ${btnSize} place-items-center rounded-full ${p.bg} transition shadow-2xs hover:scale-105 active:scale-95`}
-            >
-              {p.icon}
-            </a>
-          );
-        }
-
-        return (
-          <button
-            key={p.name}
-            type="button"
-            onClick={() =>
-              toast.info("Link Not Provided", `${p.name} link has not been provided by ${companyName}.`)
-            }
-            title={`${p.name} (Link not provided)`}
-            aria-label={p.name}
-            className={`grid ${btnSize} place-items-center rounded-full ${p.bg} opacity-75 transition shadow-2xs hover:opacity-100 hover:scale-105 active:scale-95 cursor-pointer`}
-          >
-            {p.icon}
-          </button>
-        );
-      })}
+      {platforms.map((p) => (
+        <a
+          key={p.name}
+          href={p.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`Visit ${companyName} on ${p.name}`}
+          aria-label={`Visit ${companyName} on ${p.name}`}
+          className={`grid ${btnSize} place-items-center rounded-full ${p.bg} transition shadow-2xs hover:scale-105 active:scale-95`}
+        >
+          {p.icon}
+        </a>
+      ))}
     </div>
   );
 }

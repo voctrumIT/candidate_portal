@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Bell,
   Bookmark,
@@ -32,6 +32,39 @@ const navItems = [
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [showProfile, setShowProfile] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState(false);
+
+  useEffect(() => {
+    const checkAuth = () => {
+      const token = typeof window !== "undefined" ? localStorage.getItem("candidate_token") : null;
+      if (!token) {
+        setIsAuthorized(false);
+        window.location.replace("/login");
+        return false;
+      }
+      setIsAuthorized(true);
+      return true;
+    };
+
+    checkAuth();
+
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted || !localStorage.getItem("candidate_token")) {
+        checkAuth();
+      }
+    };
+
+    const handleStorage = () => {
+      checkAuth();
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
 
   const pathname = usePathname();
   const showFooter =
@@ -43,6 +76,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     pathname !== "/dashboard/download" &&
     pathname !== "/dashboard/resume-builder" &&
     !pathname.startsWith("/dashboard/jobs");
+
+  if (!isAuthorized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#fafbfc] dark:bg-[#0a0a0a]">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#2f54eb] border-t-transparent" />
+      </div>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-[#fafbfc] dark:bg-[#0a0a0a] text-sm text-[#101828] dark:text-slate-100 transition-colors">
