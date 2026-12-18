@@ -255,6 +255,80 @@ export default function ResumeTab() {
     }
   };
 
+  const handleViewResume = async (resume: any) => {
+    let rawUrl: string =
+      resume?.fileUrl ||
+      resume?.url ||
+      resume?.documentUrl ||
+      resume?.filePath ||
+      resume?.path ||
+      resume?.downloadUrl ||
+      "";
+
+    if (!rawUrl) {
+      try {
+        const latestDocs = await documentsService.getDocuments();
+        if (Array.isArray(latestDocs)) {
+          const match = latestDocs.find(
+            (d: any) =>
+              (resume?.id && d.id === resume.id) ||
+              (resume?.name && (d.name === resume.name || d.fileName === resume.name)) ||
+              (resume?.fileName && (d.fileName === resume.fileName || d.name === resume.fileName))
+          );
+          rawUrl =
+            match?.fileUrl ||
+            match?.url ||
+            match?.documentUrl ||
+            match?.filePath ||
+            match?.path ||
+            "";
+        }
+      } catch {
+        // ignore refresh error
+      }
+    }
+
+    if (!rawUrl) {
+      toast.info("Preview Unavailable", "No viewable document URL was returned for this resume.");
+      return;
+    }
+
+    if (rawUrl.startsWith("blob:")) {
+      try {
+        const res = await fetch(rawUrl);
+        if (!res.ok) throw new Error("Blob expired");
+      } catch {
+        toast.info(
+          "Preview Expired",
+          "This local resume preview expired after page reload. Please re-upload or regenerate it from Resume Builder."
+        );
+        return;
+      }
+    }
+
+    let resolvedUrl = rawUrl.trim();
+    if (
+      !resolvedUrl.startsWith("http://") &&
+      !resolvedUrl.startsWith("https://") &&
+      !resolvedUrl.startsWith("blob:") &&
+      !resolvedUrl.startsWith("data:")
+    ) {
+      const base = (process.env.NEXT_PUBLIC_API_URL || "https://dotnetapi.voctrum.com").replace(/\/+$/, "");
+      resolvedUrl = `${base}${resolvedUrl.startsWith("/") ? "" : "/"}${resolvedUrl}`;
+    }
+
+    const opened = window.open(resolvedUrl, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      const link = document.createElement("a");
+      link.href = resolvedUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
   return (
     <div>
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-4">
@@ -348,17 +422,14 @@ export default function ResumeTab() {
                       <span>Set as Active</span>
                     </button>
                   )}
-                  {resume.fileUrl && (
-                    <a
-                      href={resume.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg bg-white dark:bg-[#1a1a1a] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition hover:bg-slate-50 shadow-2xs"
-                      title="View Document"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </a>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleViewResume(resume)}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-white dark:bg-[#1a1a1a] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition hover:bg-slate-50 shadow-2xs"
+                    title="View Document"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(resume.fileUrl || resume.id || resume.fileName || resume.name)}

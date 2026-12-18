@@ -6,6 +6,7 @@ import {
   BriefcaseBusiness,
   Building2,
   Check,
+  Eye,
   EyeOff,
   Lock,
   LogIn,
@@ -218,6 +219,7 @@ function LoginForm({ onForgot, companyName }: { onForgot: () => void; companyNam
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -278,8 +280,17 @@ function LoginForm({ onForgot, companyName }: { onForgot: () => void; companyNam
       <IconInput 
         icon={<Lock className="h-5 w-5" />} 
         placeholder="Password" 
-        type="password" 
-        trailing={<EyeOff className="h-5 w-5" />} 
+        type={showPassword ? "text" : "password"} 
+        trailing={
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="flex items-center justify-center text-[#2f54eb] hover:opacity-80 focus:outline-none"
+          >
+            {showPassword ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+          </button>
+        } 
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
@@ -393,11 +404,42 @@ function OtpForm({
 }
 
 function ResetForm({ onReset }: { onReset: () => void }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   return (
     <form className="w-full max-w-[430px]" onSubmit={(event) => event.preventDefault()}>
       <FormHeading title="Reset Password" copy="Hey! create a new strong password at least 8 characters long to secure your account" />
-      <IconInput icon={<Lock className="h-5 w-5" />} placeholder="Password" type="password" trailing={<EyeOff className="h-5 w-5" />} />
-      <IconInput icon={<Lock className="h-5 w-5" />} placeholder="Confirm Password" type="password" trailing={<EyeOff className="h-5 w-5" />} />
+      <IconInput
+        icon={<Lock className="h-5 w-5" />}
+        placeholder="Password"
+        type={showPassword ? "text" : "password"}
+        trailing={
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="flex items-center justify-center text-[#2f54eb] hover:opacity-80 focus:outline-none"
+          >
+            {showPassword ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+          </button>
+        }
+      />
+      <IconInput
+        icon={<Lock className="h-5 w-5" />}
+        placeholder="Confirm Password"
+        type={showConfirmPassword ? "text" : "password"}
+        trailing={
+          <button
+            type="button"
+            onClick={() => setShowConfirmPassword((prev) => !prev)}
+            aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+            className="flex items-center justify-center text-[#2f54eb] hover:opacity-80 focus:outline-none"
+          >
+            {showConfirmPassword ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+          </button>
+        }
+      />
       <label className="mt-5 flex items-center gap-2 text-xs text-[#101828] dark:text-white">
         <input type="checkbox" className="h-4 w-4 rounded border-[#d0d5dd]" />
         Required all devices to login with new password
