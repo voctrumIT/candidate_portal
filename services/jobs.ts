@@ -126,7 +126,7 @@ export function parseApplicationStatus(rawStatus?: string) {
         status: 'Interview',
         statusLabel: 'Interview Scheduled',
         statusNote: 'Interview stage active. Recruiter will coordinate interview schedule.',
-        currentStep: 4,
+        currentStep: 3,
         badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800',
         dotColor: 'bg-indigo-600',
       };
@@ -160,7 +160,7 @@ export function parseApplicationStatus(rawStatus?: string) {
         status: 'Offered',
         statusLabel: 'Offer Extended',
         statusNote: 'Congratulations! A formal offer letter has been extended.',
-        currentStep: 5,
+        currentStep: 4,
         badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
         dotColor: 'bg-emerald-600',
       };

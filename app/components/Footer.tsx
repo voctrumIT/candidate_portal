@@ -41,18 +41,6 @@ export default function Footer() {
               Connecting talent with the right opportunities at {companyName}
             </p>
           </div>
-
-          {/* Right Side: Subscribe */}
-          <div className="flex w-full max-w-[420px] gap-3">
-            <input
-              aria-label="Email for job alerts"
-              placeholder="Enter your email for job alerts"
-              className="h-12 flex-1 rounded-lg bg-white dark:bg-[#1a1a1a] px-4 text-[14px] text-slate-800 outline-none placeholder:text-[#9ca3af]"
-            />
-            <button className="h-12 shrink-0 rounded-lg bg-white dark:bg-[#1a1a1a] px-7 text-[14px] font-bold text-[#172a78] transition hover:bg-slate-50 dark:bg-slate-900">
-              Subscribe
-            </button>
-          </div>
         </div>
 
         {/* Bottom Bar */}

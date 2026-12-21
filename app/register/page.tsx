@@ -46,7 +46,6 @@ import { useAuth } from "../../context/AuthContext";
 import { getUserFriendlyErrorMessage } from "../../lib/errorUtils";
 import {
   parseResumeFile,
-  validateResumeCandidateName,
   ParsedResumeData,
   ParsedResumeExperience,
 } from "../../lib/resumeParser";
@@ -385,24 +384,6 @@ export default function RegisterPage() {
 
     try {
       const parsed: ParsedResumeData = await parseResumeFile(file);
-
-      // Validation: Verify if the name entered during registration matches the resume
-      const nameValidation = validateResumeCandidateName(
-        parsed.fullText || parsed.rawTextPreview || "",
-        fullName
-      );
-
-      if (!nameValidation.matches) {
-        if (newFile.url) URL.revokeObjectURL(newFile.url);
-        setResumeFiles([]);
-        setResumeParseNotice(null);
-        const errorMsg =
-          nameValidation.reason ||
-          `The name on the uploaded resume does not match your registered name ("${fullName}"). Please ensure you upload your own resume.`;
-        setError(errorMsg);
-        toast.error("Resume Verification Failed", errorMsg);
-        return;
-      }
 
       const detected = parsed.skills || [];
       if (detected.length > 0) {
