@@ -1,12 +1,38 @@
+"use client";
+
+import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
 import Link from 'next/link';
+import { formatOfferRemaining, parseUtcDateMs } from '../../../../services/jobs';
 
 export default function AppliedJobCard({ job }: { job: any }) {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const appliedTime = job.postedDate || (job.applyDate ? `Applied ${new Date(job.applyDate).toLocaleDateString()}` : "Applied recently");
   const targetId = job.jobId || job.id || (job as any).job?.jobId || "1";
-  const statusLabel = job.statusLabel || (job.applicationStatus ? String(job.applicationStatus).charAt(0).toUpperCase() + String(job.applicationStatus).slice(1) : "Applied");
-  const badgeClass = job.badgeClass || "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800";
-  const dotColor = job.dotColor || "bg-blue-600";
+  const rawStatus = String(job.rawStatus || job.applicationStatus || "applied").toLowerCase();
+  const expiresAt: number | undefined =
+    job.offerExpiresAt ?? (job.validTill ? (parseUtcDateMs(job.validTill) ?? undefined) : undefined);
+  const sentAt: number | undefined =
+    job.offerSentAt ?? (job.offerDate ? (parseUtcDateMs(job.offerDate) ?? undefined) : undefined);
+
+  useEffect(() => {
+    if (rawStatus !== "offered" || !expiresAt) return;
+    setNowMs(Date.now());
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [rawStatus, expiresAt]);
+
+  const countdown = rawStatus === "offered" && expiresAt ? formatOfferRemaining(expiresAt, nowMs, sentAt) : null;
+  const isExpired = Boolean(countdown?.isExpired);
+  const statusLabel = isExpired
+    ? "Not Selected"
+    : (job.statusLabel || (job.applicationStatus ? String(job.applicationStatus).charAt(0).toUpperCase() + String(job.applicationStatus).slice(1) : "Applied"));
+  const badgeClass = isExpired
+    ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+    : (job.badgeClass || "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800");
+  const dotColor = isExpired ? "bg-rose-500" : (job.dotColor || "bg-blue-600");
 
   return (
     <div className="flex flex-col justify-between rounded-[16px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a1a1a] p-6 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-[#1a1a1a]">
@@ -37,11 +63,24 @@ export default function AppliedJobCard({ job }: { job: any }) {
         </div>
 
         {/* Dates & Status Note */}
-        <div className="mt-6 flex flex-wrap items-center gap-6 text-[13px] text-slate-500 dark:text-slate-400">
+        <div className="mt-6 flex flex-wrap items-center gap-3 text-[13px] text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-1.5">
             <Clock className="h-4 w-4 text-[#2f54eb]" />
             <span>{appliedTime}</span>
           </div>
+          {countdown && !isExpired && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300 font-mono tabular-nums">
+                <Clock className="h-3 w-3 animate-pulse" />
+                Auto-rejects in {countdown.label}
+              </span>
+              {job.validTill && (
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Auto-rejects on {new Date(job.validTill).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {job.statusNote && (

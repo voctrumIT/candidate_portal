@@ -838,8 +838,8 @@ export default function RegisterPage() {
                   isFresher
                     ? "Fresher"
                     : workExperiences.length > 0
-                    ? `${workExperiences.length} role(s)`
-                    : "Experienced"
+                      ? `${workExperiences.length} role(s)`
+                      : "Experienced"
                 }
                 onBack={back}
               />
@@ -1203,9 +1203,8 @@ function GetStarted({
                 </div>
                 <div className="mt-2 h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      formPercentage === 100 ? "bg-emerald-500" : "bg-[#2f54eb]"
-                    }`}
+                    className={`h-full rounded-full transition-all duration-300 ${formPercentage === 100 ? "bg-emerald-500" : "bg-[#2f54eb]"
+                      }`}
                     style={{ width: `${formPercentage}%` }}
                   />
                 </div>
@@ -1277,19 +1276,16 @@ function GetStarted({
                   <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
                     <div className="flex gap-1.5 flex-1 max-w-[120px]">
                       <span
-                        className={`h-1 flex-1 rounded-full ${
-                          passwordStrength.level >= 1 ? passwordStrength.color : "bg-slate-200"
-                        }`}
+                        className={`h-1 flex-1 rounded-full ${passwordStrength.level >= 1 ? passwordStrength.color : "bg-slate-200"
+                          }`}
                       />
                       <span
-                        className={`h-1 flex-1 rounded-full ${
-                          passwordStrength.level >= 2 ? passwordStrength.color : "bg-slate-200"
-                        }`}
+                        className={`h-1 flex-1 rounded-full ${passwordStrength.level >= 2 ? passwordStrength.color : "bg-slate-200"
+                          }`}
                       />
                       <span
-                        className={`h-1 flex-1 rounded-full ${
-                          passwordStrength.level >= 3 ? passwordStrength.color : "bg-slate-200"
-                        }`}
+                        className={`h-1 flex-1 rounded-full ${passwordStrength.level >= 3 ? passwordStrength.color : "bg-slate-200"
+                          }`}
                       />
                     </div>
                     <span className={`font-semibold ${passwordStrength.labelColor}`}>
@@ -1392,19 +1388,17 @@ function EmploymentPreference({
           return (
             <label
               key={option.title}
-              className={`flex h-[82px] cursor-pointer items-center justify-between rounded-xl border px-5 text-left shadow-xs transition ${
-                checked
+              className={`flex h-[82px] cursor-pointer items-center justify-between rounded-xl border px-5 text-left shadow-xs transition ${checked
                   ? "border-[#2f54eb] bg-blue-50/50 dark:bg-blue-950/20 ring-1 ring-[#2f54eb]"
                   : "border-[#dfe3ea] dark:border-slate-700 bg-white dark:bg-[#1a1a1a] hover:border-[#2f54eb]"
-              }`}
+                }`}
             >
               <span className="flex items-center gap-4">
                 <span
-                  className={`grid h-11 w-11 place-items-center rounded-xl transition ${
-                    checked
+                  className={`grid h-11 w-11 place-items-center rounded-xl transition ${checked
                       ? "bg-[#2f54eb] text-white"
                       : "bg-[#e9edff] dark:bg-slate-800 text-[#2f54eb]"
-                  }`}
+                    }`}
                 >
                   <Icon className="h-5 w-5" />
                 </span>
@@ -2308,11 +2302,10 @@ function StepHeading({
           {Array.from({ length: 6 }).map((_, index) => (
             <span
               key={index}
-              className={`h-2 flex-1 rounded-full transition-all ${
-                index < filled || completeOnly
+              className={`h-2 flex-1 rounded-full transition-all ${index < filled || completeOnly
                   ? "bg-[#2f54eb]"
                   : "bg-slate-200 dark:bg-slate-700"
-              }`}
+                }`}
             />
           ))}
         </div>
@@ -2371,7 +2364,7 @@ function LineInput({
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <label className="mt-6 flex h-11 items-center gap-3 border-b border-[#dfe3ea] dark:border-slate-700 text-[#2f54eb]">
+    <div className="mt-6 flex h-11 items-center gap-3 border-b border-[#dfe3ea] dark:border-slate-700 text-[#2f54eb]">
       {icon}
       <input
         type={type}
@@ -2381,7 +2374,7 @@ function LineInput({
         className="min-w-0 flex-1 bg-transparent text-sm text-[#101828] dark:text-white outline-none placeholder:text-[#98a2b3]"
       />
       {trailing}
-    </label>
+    </div>
   );
 }
 
@@ -2422,17 +2415,15 @@ function Pill({
     <button
       type="button"
       onClick={onClick}
-      className={`relative inline-flex items-center gap-1.5 h-8 rounded-full border px-4 text-xs font-semibold transition ${
-        selected
+      className={`relative inline-flex items-center gap-1.5 h-8 rounded-full border px-4 text-xs font-semibold transition ${selected
           ? "border-[#2f54eb] bg-[#2f54eb] text-white"
           : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a1a1a] text-slate-700 dark:text-slate-300 hover:border-[#2f54eb] hover:text-[#2f54eb]"
-      }`}
+        }`}
     >
       {isExtracted && (
         <span
-          className={`h-1.5 w-1.5 rounded-full ${
-            selected ? "bg-emerald-300" : "bg-emerald-500"
-          }`}
+          className={`h-1.5 w-1.5 rounded-full ${selected ? "bg-emerald-300" : "bg-emerald-500"
+            }`}
           title="Extracted from resume"
         />
       )}

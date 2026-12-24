@@ -20,7 +20,7 @@ import {
   DollarSign,
   Hourglass,
 } from "lucide-react";
-import { jobsService, parseApplicationStatus } from "../../../../services/jobs";
+import { jobsService, parseApplicationStatus, formatOfferRemaining, parseUtcDateMs } from "../../../../services/jobs";
 import { useAuth } from "../../../../context/AuthContext";
 import { stripHtml } from "../../../components/JobOverviewRenderer";
 
@@ -36,6 +36,49 @@ export default function ApplicationDetailPage({
   const [loading, setLoading] = useState(true);
   const [application, setApplication] = useState<any>(null);
   const [meta, setMeta] = useState<any>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const rawSt = String(application?.rawStatus || application?.applicationStatus || "").toLowerCase();
+    const exp = application?.offerExpiresAt ?? (application?.validTill ? parseUtcDateMs(application.validTill) : null);
+    if (rawSt !== "offered" || !exp) return;
+
+    setNowMs(Date.now());
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= exp) {
+        const targetKey = application.jobApplicationId || application.id || application.jobId || id;
+        const rejectedInfo = parseApplicationStatus("rejected");
+        const expiredNote = "The offer acceptance window has expired and this application was automatically rejected.";
+        setApplication((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                status: "Rejected",
+                rawStatus: "rejected",
+                applicationStatus: "rejected",
+                statusLabel: rejectedInfo.statusLabel,
+                statusNote: expiredNote,
+                validTill: null,
+                offerExpiresAt: undefined,
+              }
+            : prev
+        );
+        jobsService.updateApplicationStatus({
+          applicationIdOrJobId: targetKey,
+          newStatus: "rejected",
+          statusNote: expiredNote,
+          candidateEmail: user?.email,
+          candidateName: user?.name,
+          jobTitle: application.title || application.job?.jobTitle,
+          companyName: application.company || application.job?.companyName,
+          oldStatus: application.statusLabel,
+        });
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [application, id, user]);
 
   useEffect(() => {
     let isMounted = true;
@@ -318,6 +361,24 @@ export default function ApplicationDetailPage({
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                 {application.statusNote || statusInfo.statusNote}
               </p>
+              {statusInfo.rawStatus === "offered" && application.validTill && (() => {
+                const exp = application.offerExpiresAt ?? parseUtcDateMs(application.validTill) ?? undefined;
+                const sent = application.offerSentAt ?? parseUtcDateMs(application.offerDate) ?? undefined;
+                const countdown = exp ? formatOfferRemaining(exp, nowMs, sent) : null;
+                return (
+                  <div className="mt-2.5 space-y-1.5">
+                    {countdown && !countdown.isExpired && (
+                      <div className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100/80 border border-amber-300 px-2.5 py-1 text-[11px] font-bold text-amber-900 dark:bg-amber-950/60 dark:border-amber-700 dark:text-amber-200 font-mono tabular-nums">
+                        <Clock className="h-3.5 w-3.5 animate-pulse shrink-0" />
+                        <span>{countdown.label}</span>
+                      </div>
+                    )}
+                    <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                      Auto-rejects on {new Date(application.validTill).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                    </p>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

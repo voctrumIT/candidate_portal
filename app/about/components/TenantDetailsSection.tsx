@@ -12,6 +12,8 @@ import {
   ArrowRight,
   BadgeCheck,
   Users,
+  DollarSign,
+  MessageSquareQuote,
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import TenantSocialLinks from "../../components/TenantSocialLinks";
@@ -32,20 +34,44 @@ export default function TenantDetailsSection() {
   if (!tenant) return null;
 
   const companyName = tenant.companyName || "Voctrum";
-  const description =
-    tenant.description ||
-    `Explore career opportunities and connect directly with the hiring team at ${companyName}.`;
+  const description = tenant.description?.trim() || "";
 
   const addresses = Array.isArray(tenant.addresses) ? tenant.addresses : [];
   const primaryAddress =
     addresses.length > 0
-      ? [addresses[0].city, addresses[0].state, addresses[0].country].filter(Boolean).join(", ")
+      ? [addresses[0].addressLine1, addresses[0].city, addresses[0].state, addresses[0].country].filter(Boolean).join(", ")
       : null;
-  const location = tenant.location || primaryAddress || "Global / Remote";
+  const location = tenant.location || primaryAddress || "";
 
   const officeLocations = addresses
     .map((addr: any) => [addr.city, addr.state, addr.country].filter(Boolean).join(", "))
     .filter(Boolean);
+
+  const companyReviews = Array.isArray(tenant.companyProfile?.reviews)
+    ? tenant.companyProfile.reviews
+    : Array.isArray(tenant.reviews)
+      ? tenant.reviews
+      : [];
+  const companyRating =
+    typeof tenant.companyProfile?.rating === "number"
+      ? tenant.companyProfile.rating
+      : typeof tenant.rating === "number" && tenant.rating > 0
+        ? tenant.rating
+        : null;
+  const annualRevenue = tenant.companyProfile?.annualRevenue ?? tenant.annualRevenue ?? null;
+
+  const hasSocialLinks = Boolean(
+    tenant.twitterUrl ||
+      tenant.xUrl ||
+      tenant.facebookUrl ||
+      tenant.instagramUrl ||
+      tenant.linkedinUrl ||
+      tenant.linkedInUrl ||
+      tenant.youtubeUrl ||
+      tenant.githubUrl ||
+      tenant.websiteUrl ||
+      (tenant.socialLinks && Object.values(tenant.socialLinks).some(Boolean))
+  );
 
   return (
     <section className="bg-white dark:bg-[#141416] py-16 border-y border-slate-100 dark:border-slate-800">
@@ -89,7 +115,7 @@ export default function TenantDetailsSection() {
                   <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5 text-[#2453ff]" />
-                      {location}
+                      {location || "Information not provided"}
                     </span>
                     {typeof tenant.activeJobsCount === "number" && (
                       <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -97,10 +123,10 @@ export default function TenantDetailsSection() {
                         {tenant.activeJobsCount} Open Role{tenant.activeJobsCount === 1 ? "" : "s"}
                       </span>
                     )}
-                    {typeof tenant.rating === "number" && tenant.rating > 0 && (
+                    {companyRating !== null && companyRating > 0 && (
                       <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
                         <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                        {tenant.rating.toFixed(1)} Rating
+                        {companyRating.toFixed(1)} Rating
                       </span>
                     )}
                   </div>
@@ -108,18 +134,18 @@ export default function TenantDetailsSection() {
               </div>
 
               <p className="mt-5 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
-                {description}
+                {description || "Information not provided"}
               </p>
 
               {/* Quick Organization Highlights */}
-              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#141416] p-4">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
                     <Briefcase className="h-3.5 w-3.5 text-[#2453ff]" />
                     <span>Open Roles</span>
                   </div>
                   <p className="mt-1 text-lg font-extrabold text-[#09153d] dark:text-white">
-                    {typeof tenant.activeJobsCount === "number" ? tenant.activeJobsCount : "Active"}
+                    {typeof tenant.activeJobsCount === "number" ? tenant.activeJobsCount : "Information not provided"}
                   </p>
                 </div>
 
@@ -128,20 +154,32 @@ export default function TenantDetailsSection() {
                     <Star className="h-3.5 w-3.5 text-amber-500" />
                     <span>Employer Rating</span>
                   </div>
-                  <p className="mt-1 text-lg font-extrabold text-[#09153d] dark:text-white">
-                    {typeof tenant.rating === "number" && tenant.rating > 0
-                      ? `${tenant.rating.toFixed(1)} / 5.0`
-                      : "4.8 / 5.0"}
+                  <p className={`mt-1 font-extrabold text-[#09153d] dark:text-white ${companyRating !== null && companyRating > 0 ? "text-lg" : "text-xs font-medium text-slate-400"}`}>
+                    {companyRating !== null && companyRating > 0
+                      ? `${companyRating.toFixed(1)} / 5.0`
+                      : "Information not provided"}
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#141416] p-4">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-                    <Users className="h-3.5 w-3.5 text-emerald-600" />
+                    <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Annual Revenue</span>
+                  </div>
+                  <p className={`mt-1 font-extrabold text-[#09153d] dark:text-white ${annualRevenue ? "text-lg" : "text-xs font-medium text-slate-400"}`}>
+                    {annualRevenue || "Information not provided"}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#141416] p-4">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <Users className="h-3.5 w-3.5 text-[#2453ff]" />
                     <span>Locations</span>
                   </div>
-                  <p className="mt-1 text-sm font-bold text-[#09153d] dark:text-white truncate">
-                    {officeLocations.length > 0 ? `${officeLocations.length} Office${officeLocations.length > 1 ? "s" : ""}` : location}
+                  <p className={`mt-1 font-bold text-[#09153d] dark:text-white truncate ${officeLocations.length > 0 || location ? "text-sm" : "text-xs font-medium text-slate-400"}`}>
+                    {officeLocations.length > 0
+                      ? `${officeLocations.length} Office${officeLocations.length > 1 ? "s" : ""}`
+                      : location || "Information not provided"}
                   </p>
                 </div>
               </div>
@@ -172,26 +210,37 @@ export default function TenantDetailsSection() {
                   Contact &amp; Connect
                 </h3>
 
-                {tenant.contactEmail && (
-                  <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
-                    <Mail className="h-4 w-4 text-[#2453ff] shrink-0" />
+                <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
+                  <Mail className="h-4 w-4 text-[#2453ff] shrink-0" />
+                  {tenant.contactEmail ? (
                     <a
                       href={`mailto:${tenant.contactEmail}`}
                       className="truncate font-medium hover:text-[#2453ff]"
                     >
                       {tenant.contactEmail}
                     </a>
-                  </div>
-                )}
-                {tenant.contactPhone && (
-                  <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
-                    <Phone className="h-4 w-4 text-[#2453ff] shrink-0" />
-                    <span className="font-medium">{tenant.contactPhone}</span>
-                  </div>
-                )}
-                {tenant.websiteUrl && (
-                  <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
-                    <Globe className="h-4 w-4 text-[#2453ff] shrink-0" />
+                  ) : (
+                    <span className="text-slate-400">Information not provided</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
+                  <Phone className="h-4 w-4 text-[#2453ff] shrink-0" />
+                  {tenant.contactPhone ? (
+                    <a
+                      href={`tel:${tenant.contactPhone}`}
+                      className="font-medium hover:text-[#2453ff]"
+                    >
+                      {tenant.contactPhone}
+                    </a>
+                  ) : (
+                    <span className="text-slate-400">Information not provided</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
+                  <Globe className="h-4 w-4 text-[#2453ff] shrink-0" />
+                  {tenant.websiteUrl ? (
                     <a
                       href={
                         tenant.websiteUrl.startsWith("http")
@@ -204,14 +253,29 @@ export default function TenantDetailsSection() {
                     >
                       {tenant.websiteUrl}
                     </a>
-                  </div>
-                )}
+                  ) : (
+                    <span className="text-slate-400">Information not provided</span>
+                  )}
+                </div>
+
+                <div className="flex items-start gap-2.5 text-slate-600 dark:text-slate-300">
+                  <MapPin className="h-4 w-4 text-[#2453ff] shrink-0 mt-0.5" />
+                  {location ? (
+                    <span className="font-medium">{location}</span>
+                  ) : (
+                    <span className="text-slate-400">Information not provided</span>
+                  )}
+                </div>
 
                 <div className="border-t border-slate-100 dark:border-slate-800 pt-3.5">
                   <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     Follow {companyName}
                   </p>
-                  <TenantSocialLinks iconSize="md" />
+                  {hasSocialLinks ? (
+                    <TenantSocialLinks iconSize="md" />
+                  ) : (
+                    <p className="text-xs text-slate-400">Information not provided</p>
+                  )}
                 </div>
               </div>
 
@@ -223,6 +287,36 @@ export default function TenantDetailsSection() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
+          </div>
+
+          {/* Company Reviews from Company Profile */}
+          <div className="mt-8 border-t border-slate-200/80 dark:border-slate-800 pt-7">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <MessageSquareQuote className="h-4 w-4 text-[#2453ff]" />
+              <span>Team &amp; Candidate Reviews</span>
+            </div>
+
+            {companyReviews.length > 0 ? (
+              <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {companyReviews.map((review, idx) => (
+                  <div
+                    key={`${review.name}-${idx}`}
+                    className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#141416] p-5 shadow-2xs"
+                  >
+                    <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      &ldquo;{review.description}&rdquo;
+                    </p>
+                    <p className="mt-3 text-xs font-bold text-[#09153d] dark:text-white">
+                      — {review.name}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs font-medium text-slate-400">
+                Information not provided
+              </p>
+            )}
           </div>
         </div>
       </div>

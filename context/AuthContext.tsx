@@ -8,6 +8,17 @@ import { useRouter } from "next/navigation";
 import { EducationDto } from "../services/profile";
 import { toast } from "../app/components/Toast";
 
+export interface CandidateCompanyReview {
+  name: string;
+  description: string;
+}
+
+export interface CandidateCompanyProfile {
+  reviews: CandidateCompanyReview[];
+  rating: number | null;
+  annualRevenue: string | null;
+}
+
 export interface TenantInfo {
   tenantId?: string;
   normalizedTenantId?: string;
@@ -19,7 +30,10 @@ export interface TenantInfo {
   contactPhone?: string;
   location?: string;
   activeJobsCount?: number;
-  rating?: number;
+  rating?: number | null;
+  reviews?: CandidateCompanyReview[];
+  annualRevenue?: string | null;
+  companyProfile?: CandidateCompanyProfile;
   addresses?: any[];
   [key: string]: any;
 }
@@ -73,8 +87,8 @@ const AuthContext = createContext<AuthContextType>({
   tenant: null,
   tenantLoading: true,
   loading: true,
-  refreshProfile: async () => {},
-  logout: () => {},
+  refreshProfile: async () => { },
+  logout: () => { },
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -83,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const cached = localStorage.getItem("candidate_profile_cache");
         if (cached) return JSON.parse(cached);
-      } catch {}
+      } catch { }
     }
     return null;
   });
@@ -92,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const cached = localStorage.getItem("candidate_tenant_data");
         if (cached) return JSON.parse(cached);
-      } catch {}
+      } catch { }
     }
     return {
       companyName: "Voctrum",
@@ -180,8 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             normalizedTenantId: t.normalizedTenantId || activeTenant,
             companyName: t.companyName || "Voctrum",
             logoUrl: t.logoUrl && t.logoUrl.startsWith("http") ? t.logoUrl : "/common/logo.png",
-            websiteUrl: t.websiteUrl || "https://voctrum.com",
-            contactEmail: t.contactEmail || "admin@voctrum.com",
+            websiteUrl: t.websiteUrl || "",
+            contactEmail: t.contactEmail || "",
             activeJobsCount: totalJobs,
             description: t.description,
           };
@@ -201,7 +215,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ? data.addresses.find((a: any) => a.isPrimary) || data.addresses[0]
             : null;
           const locParts = [primaryAddr?.city, primaryAddr?.state, primaryAddr?.country].filter(Boolean);
-          const location = locParts.length > 0 ? locParts.join(", ") : "Global / Remote";
+          const location = locParts.length > 0 ? locParts.join(", ") : "";
+
+          const profileReviews: CandidateCompanyReview[] = Array.isArray(data.companyProfile?.reviews)
+            ? data.companyProfile.reviews
+            : Array.isArray(data.reviews)
+              ? data.reviews
+              : [];
+          const profileRating: number | null =
+            typeof data.companyProfile?.rating === "number"
+              ? data.companyProfile.rating
+              : typeof data.rating === "number" && data.rating > 0
+                ? data.rating
+                : null;
+          const profileAnnualRevenue: string | null =
+            typeof data.companyProfile?.annualRevenue === "string" && data.companyProfile.annualRevenue.trim()
+              ? data.companyProfile.annualRevenue.trim()
+              : typeof data.annualRevenue === "string" && data.annualRevenue.trim()
+                ? data.annualRevenue.trim()
+                : null;
 
           tenantData = {
             ...tenantData,
@@ -209,17 +241,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             description:
               data.description && data.description.trim()
                 ? data.description
-                : tenantData.description ||
-                  `Explore thousands of job opportunities tailored to your unique skills, experience, and career aspirations at ${tenantData.companyName || "Voctrum"}.`,
+                : tenantData.description || "",
             logoUrl:
               tenantData.logoUrl && tenantData.logoUrl !== "/common/logo.png"
                 ? tenantData.logoUrl
                 : (data.logoUrl && data.logoUrl.startsWith("http") ? data.logoUrl : "/common/logo.png"),
-            websiteUrl: tenantData.websiteUrl || data.websiteUrl || "https://voctrum.com",
-            contactEmail: tenantData.contactEmail || data.contactEmail || "admin@voctrum.com",
+            websiteUrl: tenantData.websiteUrl || data.websiteUrl || "",
+            contactEmail: tenantData.contactEmail || data.contactEmail || "",
             contactPhone: data.contactPhone || "",
             location,
-            rating: typeof data.rating === "number" && data.rating > 0 ? data.rating : 4.8,
+            rating: profileRating,
+            reviews: profileReviews,
+            annualRevenue: profileAnnualRevenue,
+            companyProfile: {
+              reviews: profileReviews,
+              rating: profileRating,
+              annualRevenue: profileAnnualRevenue,
+            },
             addresses: data.addresses || [],
             socialLinks: data.socialLinks || data.socialMedia || tenantData.socialLinks || {},
             facebookUrl: data.facebookUrl || data.facebook || tenantData.facebookUrl || null,
@@ -290,7 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               if (cached) {
                 addr = { ...JSON.parse(cached), ...addr };
               }
-            } catch {}
+            } catch { }
           }
 
           const candidateId = payload.candidateId || localStorage.getItem("candidate_id") || undefined;
@@ -299,7 +337,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               if (candidateId) localStorage.setItem("candidate_id", candidateId);
               if (payload.name) localStorage.setItem("candidate_name", payload.name);
               if (payload.contactNumber) localStorage.setItem("candidate_contact", payload.contactNumber);
-            } catch {}
+            } catch { }
           }
 
           const candidateAbout = payload.aboutMe || payload.about || payload.summary || payload.bio || "";
@@ -307,34 +345,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const rawExp = payload.workExperiences || payload.experiences || payload.experience || [];
           const candidateExperiences: any[] = Array.isArray(rawExp)
             ? rawExp.map((we: any, i: number) => {
-                const isCurrent = Boolean(
-                  we.current ||
-                  we.currentRole ||
-                  we.isCurrent ||
-                  String(we.endDate || "").toLowerCase() === "present" ||
-                  !we.endDate
-                );
-                const roleTitle = (we.designation || we.role || we.title || we.position || we.jobTitle || "").trim();
-                const compName = (we.organization || we.company || we.companyName || "").trim();
-                return {
-                  id: we.id || `we-${i}`,
-                  role: roleTitle || "Professional",
-                  designation: roleTitle || "Professional",
-                  title: roleTitle || "Professional",
-                  company: compName || "",
-                  organization: compName || "",
-                  companyName: compName || "",
-                  location: we.location || "",
-                  employmentType: we.employmentType || "Full-time",
-                  startDate: we.startDate || "",
-                  endDate: isCurrent ? null : (we.endDate || null),
-                  currentRole: isCurrent,
-                  current: isCurrent,
-                  isCurrent: isCurrent,
-                  skills: Array.isArray(we.skills) ? we.skills : [],
-                  description: we.description || we.responsibilities || "",
-                };
-              })
+              const isCurrent = Boolean(
+                we.current ||
+                we.currentRole ||
+                we.isCurrent ||
+                String(we.endDate || "").toLowerCase() === "present" ||
+                !we.endDate
+              );
+              const roleTitle = (we.designation || we.role || we.title || we.position || we.jobTitle || "").trim();
+              const compName = (we.organization || we.company || we.companyName || "").trim();
+              return {
+                id: we.id || `we-${i}`,
+                role: roleTitle || "Professional",
+                designation: roleTitle || "Professional",
+                title: roleTitle || "Professional",
+                company: compName || "",
+                organization: compName || "",
+                companyName: compName || "",
+                location: we.location || "",
+                employmentType: we.employmentType || "Full-time",
+                startDate: we.startDate || "",
+                endDate: isCurrent ? null : (we.endDate || null),
+                currentRole: isCurrent,
+                current: isCurrent,
+                isCurrent: isCurrent,
+                skills: Array.isArray(we.skills) ? we.skills : [],
+                description: we.description || we.responsibilities || "",
+              };
+            })
             : [];
 
           const fullProfile: UserProfile = {
@@ -367,7 +405,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (typeof window !== "undefined") {
             try {
               localStorage.setItem("candidate_profile_cache", JSON.stringify(fullProfile));
-            } catch {}
+            } catch { }
           }
         } else if (!token) {
           setUser(null);
