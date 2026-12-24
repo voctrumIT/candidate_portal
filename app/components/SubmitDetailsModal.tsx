@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { jobsService } from "../../services/jobs";
 import {
   X,
   User,
@@ -198,6 +199,8 @@ export default function SubmitDetailsModal({
 
     setSubmitting(true);
     try {
+      await jobsService.respondOffer(applicationId, true);
+
       if (typeof window !== "undefined") {
         localStorage.setItem(
           `candidate_submitted_details_${applicationId}`,
@@ -214,6 +217,11 @@ export default function SubmitDetailsModal({
         "Your offer has been accepted and your details have been saved."
       );
       onClose();
+    } catch (err: any) {
+      toast.error(
+        "Offer Acceptance Failed",
+        err?.message || "Could not accept the offer. Please try again."
+      );
     } finally {
       setSubmitting(false);
     }

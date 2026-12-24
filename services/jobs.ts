@@ -939,14 +939,14 @@ export const jobsService = {
     return null;
   },
 
-  respondOffer: async (applicationId: string) => {
-    const cleanId = String(applicationId || '').trim();
+  respondOffer: async (applicationId: string, accept: boolean = true) => {
+    const cleanId = String(applicationId || '').trim().replace(/^app-/i, '');
     if (!cleanId || !isGuid(cleanId)) {
       return { success: true, skippedApi: true };
     }
     return fetchApi(`/api/Candidate/applications/${encodeURIComponent(cleanId)}/respond-offer`, {
       method: 'POST',
-      body: JSON.stringify({ accept: true }),
+      body: JSON.stringify({ accept }),
     });
   },
 
