@@ -654,11 +654,6 @@ function ApplicationStatusSection() {
           applicationId={acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId}
           onSuccess={async () => {
             const targetKey = acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId;
-            try {
-              await jobsService.respondOffer(targetKey);
-            } catch (err) {
-              console.warn("respondOffer notice:", err);
-            }
             const res = await jobsService.updateApplicationStatus({
               applicationIdOrJobId: targetKey,
               newStatus: "hired",
