@@ -267,20 +267,20 @@ function LoginForm({ onForgot, companyName }: { onForgot: () => void; companyNam
   return (
     <form className="w-full max-w-[430px]" onSubmit={handleSubmit}>
       <FormHeading title="Welcome back!" copy={`Log in to continue your journey with ${companyName}`} />
-      
+
       {error && <div className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">{error}</div>}
 
-      <IconInput 
-        icon={<Mail className="h-5 w-5" />} 
-        placeholder="Email" 
-        type="email" 
+      <IconInput
+        icon={<Mail className="h-5 w-5" />}
+        placeholder="Email"
+        type="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <IconInput 
-        icon={<Lock className="h-5 w-5" />} 
-        placeholder="Password" 
-        type={showPassword ? "text" : "password"} 
+      <IconInput
+        icon={<Lock className="h-5 w-5" />}
+        placeholder="Password"
+        type={showPassword ? "text" : "password"}
         trailing={
           <button
             type="button"
@@ -290,7 +290,7 @@ function LoginForm({ onForgot, companyName }: { onForgot: () => void; companyNam
           >
             {showPassword ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
           </button>
-        } 
+        }
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
@@ -341,14 +341,14 @@ function ForgotForm({ onSendOtp }: { onSendOtp: (email: string) => void }) {
   return (
     <form className="w-full max-w-[430px]" onSubmit={handleSubmit}>
       <FormHeading title="Forgot Password" copy="Enter your email and we'll send you an OTP to reset your password" />
-      
+
       {error && <div className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">{error}</div>}
       {message && <div className="mb-4 rounded-md bg-green-50 p-3 text-sm text-green-600 dark:bg-green-900/20 dark:text-green-400">{message}</div>}
 
-      <IconInput 
-        icon={<Mail className="h-5 w-5" />} 
-        placeholder="Email" 
-        type="email" 
+      <IconInput
+        icon={<Mail className="h-5 w-5" />}
+        placeholder="Email"
+        type="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
@@ -496,25 +496,25 @@ function IconInput({
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <label className="mt-7 flex h-11 items-center gap-3 border-b border-[#dfe3ea] text-[#2f54eb]">
+    <div className="mt-7 flex h-11 items-center gap-3 border-b border-[#dfe3ea] text-[#2f54eb]">
       {icon}
-      <input 
-        className="min-w-0 flex-1 bg-transparent text-sm text-[#101828] dark:text-white outline-none placeholder:text-[#98a2b3]" 
-        placeholder={placeholder} 
-        type={type} 
+      <input
+        className="min-w-0 flex-1 bg-transparent text-sm text-[#101828] dark:text-white outline-none placeholder:text-[#98a2b3]"
+        placeholder={placeholder}
+        type={type}
         value={value}
         onChange={onChange}
       />
       {trailing ? <span className="text-[#2f54eb]">{trailing}</span> : null}
-    </label>
+    </div>
   );
 }
 
 function PrimaryButton({ label, onClick, disabled, type = "button" }: { label: string; onClick?: () => void; disabled?: boolean; type?: "button" | "submit" }) {
   return (
-    <button 
-      type={type} 
-      onClick={onClick} 
+    <button
+      type={type}
+      onClick={onClick}
       disabled={disabled}
       className="mt-8 h-12 w-full rounded-lg bg-[#2f54eb] text-sm font-bold text-white shadow-sm transition hover:bg-[#2447d8] disabled:opacity-70 disabled:cursor-not-allowed"
     >

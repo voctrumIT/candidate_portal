@@ -59,16 +59,6 @@ export default function JobDetailContent({ job }: { job: JobListing }) {
           </div>
         </div>
       )}
-
-      {/* About Company */}
-      {aboutCompany && (
-        <div className="mt-10">
-          <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">About the Company</h2>
-          <p className="mt-4 whitespace-pre-line text-[14px] leading-relaxed text-slate-500 dark:text-slate-400">
-            {aboutCompany}
-          </p>
-        </div>
-      )}
     </div>
   );
 }

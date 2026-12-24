@@ -41,20 +41,20 @@ function mapApiJobToJobListing(apiJob: any) {
     : hasHtml
       ? []
       : [
-          "Collaborate with product and engineering teams to design and build scalable features.",
-          "Write clean, testable, and maintainable code adhering to modern best practices.",
-          "Participate in code reviews, architectural planning, and continuous product improvement."
-        ];
+        "Collaborate with product and engineering teams to design and build scalable features.",
+        "Write clean, testable, and maintainable code adhering to modern best practices.",
+        "Participate in code reviews, architectural planning, and continuous product improvement."
+      ];
 
   const qualificationsList = Array.isArray(apiJob.qualifications) && apiJob.qualifications.length > 0
     ? apiJob.qualifications
     : hasHtml
       ? []
       : [
-          apiJob.education ? `Degree or relevant education in ${apiJob.education}` : "Bachelor's degree or equivalent practical experience",
-          apiJob.experience ? `${apiJob.experience}+ years of relevant industry experience` : "Solid understanding of software development principles",
-          "Strong communication and collaborative problem-solving skills"
-        ];
+        apiJob.education ? `Degree or relevant education in ${apiJob.education}` : "Bachelor's degree or equivalent practical experience",
+        apiJob.experience ? `${apiJob.experience}+ years of relevant industry experience` : "Solid understanding of software development principles",
+        "Strong communication and collaborative problem-solving skills"
+      ];
 
   return {
     id: String(apiJob.jobId || apiJob.id),
@@ -258,11 +258,10 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
           <button
             type="button"
             onClick={handleToggleSave}
-            className={`flex h-11 items-center gap-2 rounded-lg border px-6 text-sm font-semibold transition ${
-              isSaved
+            className={`flex h-11 items-center gap-2 rounded-lg border px-6 text-sm font-semibold transition ${isSaved
                 ? "border-[#2f54eb] bg-[#2f54eb] text-white hover:bg-[#2447d8]"
                 : "border-[#2f54eb] bg-white dark:bg-[#1a1a1a] text-[#2f54eb] hover:bg-[#f4f7ff] dark:hover:bg-slate-800"
-            }`}
+              }`}
           >
             {isSaved ? "Saved" : "Save for Later"}
             <Bookmark className={`h-4 w-4 ${isSaved ? "fill-white text-white" : ""}`} />
@@ -318,15 +317,6 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
                 </span>
               ))}
             </div>
-          </>
-        )}
-
-        {aboutText && (
-          <>
-            <SectionHeading title="About Company" />
-            <p className="whitespace-pre-line text-[15px] leading-relaxed text-slate-500 dark:text-slate-400">
-              {aboutText}
-            </p>
           </>
         )}
       </div>

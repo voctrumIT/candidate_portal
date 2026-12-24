@@ -83,6 +83,7 @@ export default function AppliedJobsTab() {
     });
     if (!hasOffered) return;
 
+    setNowMs(Date.now());
     const interval = setInterval(() => {
       const current = Date.now();
       setNowMs(current);
@@ -90,9 +91,27 @@ export default function AppliedJobsTab() {
         const st = String(app.rawStatus || app.applicationStatus || app.status || "").toLowerCase();
         if (st === "offered" && app.offerExpiresAt && current >= app.offerExpiresAt) {
           const targetKey = app.jobApplicationId || app.id || app.jobId;
+          const expiredNote = "The offer acceptance window has expired and this application was automatically rejected.";
+          setApplications((prev) =>
+            prev.map((item) =>
+              (item.jobApplicationId || item.id || item.jobId) === targetKey
+                ? {
+                    ...item,
+                    status: "Rejected",
+                    rawStatus: "rejected",
+                    applicationStatus: "rejected",
+                    statusLabel: "Not Selected",
+                    statusNote: expiredNote,
+                    validTill: null,
+                    offerExpiresAt: undefined,
+                  }
+                : item
+            )
+          );
           jobsService.updateApplicationStatus({
             applicationIdOrJobId: targetKey,
-            newStatus: "closed",
+            newStatus: "rejected",
+            statusNote: expiredNote,
             candidateEmail: user?.email,
             candidateName: user?.name,
             jobTitle: app.title || app.job?.jobTitle,
@@ -171,10 +190,10 @@ export default function AppliedJobsTab() {
               const targetAppId = app.jobApplicationId || app.id || app.jobId || `app-${idx}`;
               const appliedDateStr = app.applyDate
                 ? new Date(app.applyDate).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })
                 : "Recently applied";
 
               return (
@@ -198,21 +217,22 @@ export default function AppliedJobsTab() {
                               <CheckCircle2 className="h-3 w-3" />
                               <span>Accept Offer</span>
                             </button>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300">
-                              <Clock className="h-3 w-3" />
-                              {formatOfferCountdown(app.offerExpiresAt, nowMs).label}
-                            </span>
+                            {app.offerExpiresAt && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300">
+                                <Clock className="h-3 w-3" />
+                                {formatOfferCountdown(app.offerExpiresAt, nowMs).label}
+                                {app.validTill ? ` (Valid till ${new Date(app.validTill).toLocaleDateString()})` : ""}
+                              </span>
+                            )}
                           </div>
                         ) : (
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                              app.badgeClass || statusInfo.badgeClass
-                            }`}
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${app.badgeClass || statusInfo.badgeClass
+                              }`}
                           >
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                app.dotColor || statusInfo.dotColor
-                              }`}
+                              className={`h-1.5 w-1.5 rounded-full ${app.dotColor || statusInfo.dotColor
+                                }`}
                             />
                             {app.statusLabel || statusInfo.statusLabel}
                           </span>
@@ -287,6 +307,11 @@ export default function AppliedJobsTab() {
           applicationId={acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId}
           onSuccess={async () => {
             const targetKey = acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId;
+            try {
+              await jobsService.respondOffer(targetKey);
+            } catch (err) {
+              console.warn("respondOffer notice:", err);
+            }
             await jobsService.updateApplicationStatus({
               applicationIdOrJobId: targetKey,
               newStatus: "hired",

@@ -63,56 +63,93 @@ export interface CandidateApplicationDto {
   currentSalary?: string;
   expectedSalary?: string;
   noticePeriod?: string;
+  offerDate?: string | null;
+  validTill?: string | null;
+  offerSentAt?: number;
   offerExpiresAt?: number;
 }
 
 export const OFFER_ACCEPTANCE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function getOfferTimerInfo(appKey: string, updatedAt?: string): {
-  sentAt: number;
-  expiresAt: number;
-  remainingMs: number;
+export function parseUtcDateMs(raw?: string | null): number | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const isoLike = trimmed.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})/, '$1T$2');
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoLike);
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(isoLike) && !hasTimezone
+      ? `${isoLike}Z`
+      : isoLike;
+  const parsed = Date.parse(normalized);
+  return isNaN(parsed) ? null : parsed;
+}
+
+export function formatOfferRemaining(
+  expiresAt?: number,
+  nowMs: number = Date.now(),
+  sentAt?: number
+): {
   isExpired: boolean;
-  remainingLabel: string;
+  isUrgent: boolean;
+  progressPct: number;
+  days: string;
+  hours: string;
+  minutes: string;
+  seconds: string;
+  label: string;
 } {
-  let sentAt = Date.now();
-  if (typeof window !== 'undefined' && appKey) {
-    try {
-      const raw = localStorage.getItem('candidate_offer_timers') || '{}';
-      const timers = JSON.parse(raw);
-      if (timers[appKey] && typeof timers[appKey] === 'number') {
-        sentAt = timers[appKey];
-      } else {
-        const parsedUpdated = updatedAt ? Date.parse(updatedAt) : NaN;
-        sentAt = !isNaN(parsedUpdated) ? parsedUpdated : Date.now();
-        timers[appKey] = sentAt;
-        localStorage.setItem('candidate_offer_timers', JSON.stringify(timers));
-      }
-    } catch {}
+  const totalWindowMs =
+    sentAt && expiresAt && expiresAt > sentAt
+      ? expiresAt - sentAt
+      : OFFER_ACCEPTANCE_WINDOW_MS;
+
+  if (!expiresAt) {
+    return {
+      isExpired: false,
+      isUrgent: false,
+      progressPct: 100,
+      days: '07',
+      hours: '00',
+      minutes: '00',
+      seconds: '00',
+      label: '',
+    };
   }
 
-  const expiresAt = sentAt + OFFER_ACCEPTANCE_WINDOW_MS;
-  const remainingMs = Math.max(0, expiresAt - Date.now());
-  const isExpired = remainingMs <= 0;
+  const effectiveNow = sentAt ? Math.max(nowMs, sentAt) : nowMs;
+  const remainingMs = Math.max(0, expiresAt - effectiveNow);
+  if (remainingMs <= 0) {
+    return {
+      isExpired: true,
+      isUrgent: true,
+      progressPct: 0,
+      days: '00',
+      hours: '00',
+      minutes: '00',
+      seconds: '00',
+      label: 'Expired',
+    };
+  }
 
   const totalSeconds = Math.floor(remainingMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+  const d = Math.floor(totalSeconds / 86400);
+  const h = Math.floor((totalSeconds % 86400) / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  const progressPct = Math.min(100, Math.max(0, (remainingMs / totalWindowMs) * 100));
+  const pad = (n: number) => String(n).padStart(2, '0');
 
-  let remainingLabel = 'Expired';
-  if (!isExpired) {
-    if (days > 0) {
-      remainingLabel = `${days}d ${hours}h ${minutes}m left`;
-    } else if (hours > 0) {
-      remainingLabel = `${hours}h ${minutes}m ${seconds}s left`;
-    } else {
-      remainingLabel = `${minutes}m ${seconds}s left`;
-    }
-  }
-
-  return { sentAt, expiresAt, remainingMs, isExpired, remainingLabel };
+  return {
+    isExpired: false,
+    isUrgent: d === 0,
+    progressPct,
+    days: pad(d),
+    hours: pad(h),
+    minutes: pad(m),
+    seconds: pad(s),
+    label: d > 0 ? `${d}d ${h}h ${m}m ${s}s left` : `${h}h ${m}m ${s}s left`,
+  };
 }
 
 export function parseApplicationStatus(rawStatus?: string) {
@@ -479,6 +516,7 @@ export const jobsService = {
       try {
         const res = await fetchApi(url, {
           method: 'GET',
+          cache: 'no-store',
         });
         const list = res?.payload || (Array.isArray(res) ? res : []);
         if (Array.isArray(list)) {
@@ -585,32 +623,56 @@ export const jobsService = {
       const postedDate = applyDate ? `Applied ${new Date(applyDate).toLocaleDateString()}` : 'Applied recently';
 
       const appKey = String(item.jobApplicationId || item.id || jobId);
-      const override = statusOverrides[appKey] || statusOverrides[jobId];
-      const effectiveRawStatus = override?.status || item.applicationStatus || item.status;
+      const override = !item.applicationStatus && !item.status ? (statusOverrides[appKey] || statusOverrides[jobId]) : undefined;
+      const backendRawStatus = item.applicationStatus || item.status;
+      const effectiveRawStatus =
+        backendRawStatus && String(backendRawStatus).trim()
+          ? backendRawStatus
+          : (override?.status || 'applied');
       const effectiveNote = override?.statusNote || item.note;
 
       let statusInfo = parseApplicationStatus(effectiveRawStatus);
+      const offerDateRaw: string | null =
+        item.offerDate ?? item.OfferDate ?? item.offer_date ?? item.offerSentDate ?? item.offerSentAt ?? null;
+      let validTillRaw: string | null =
+        item.validTill ?? item.ValidTill ?? item.valid_till ?? item.offerValidTill ?? item.offerExpiresAt ?? null;
+      const parsedOfferDate = parseUtcDateMs(offerDateRaw);
+      const parsedUpdatedAt = parseUtcDateMs(item.updatedAt ?? item.UpdatedAt);
+      let offerSentAt: number | undefined = parsedOfferDate ?? parsedUpdatedAt ?? undefined;
       let offerExpiresAt: number | undefined;
 
       if (statusInfo.rawStatus === 'offered') {
-        const timer = getOfferTimerInfo(appKey || jobId, override?.updatedAt || item.updatedAt);
-        if (timer.isExpired) {
-          statusInfo = parseApplicationStatus('closed');
-          if (typeof window !== 'undefined') {
-            try {
-              const rawOv = localStorage.getItem('candidate_status_overrides') || '{}';
-              const ovObj = JSON.parse(rawOv);
-              ovObj[appKey || jobId] = {
-                status: 'closed',
-                statusNote: statusInfo.statusNote,
-                updatedAt: new Date().toISOString(),
-              };
-              localStorage.setItem('candidate_status_overrides', JSON.stringify(ovObj));
-            } catch {}
+        const parsedValidTill = parseUtcDateMs(validTillRaw);
+
+        if (parsedValidTill !== null) {
+          if (parsedValidTill <= Date.now()) {
+            statusInfo = {
+              ...parseApplicationStatus('rejected'),
+              statusNote: 'The offer acceptance window has expired and this application was automatically rejected.',
+            };
+            validTillRaw = null;
+          } else {
+            offerExpiresAt = parsedValidTill;
+            validTillRaw = new Date(parsedValidTill).toISOString();
+          }
+        } else if (offerSentAt !== undefined) {
+          const computedExpiresAt = offerSentAt + OFFER_ACCEPTANCE_WINDOW_MS;
+          if (computedExpiresAt <= Date.now()) {
+            statusInfo = {
+              ...parseApplicationStatus('rejected'),
+              statusNote: 'The offer acceptance window has expired and this application was automatically rejected.',
+            };
+            validTillRaw = null;
+          } else {
+            offerExpiresAt = computedExpiresAt;
+            validTillRaw = new Date(computedExpiresAt).toISOString();
           }
         } else {
-          offerExpiresAt = timer.expiresAt;
+          validTillRaw = null;
+          offerExpiresAt = undefined;
         }
+      } else {
+        validTillRaw = null;
       }
 
       const empType = nestedJob.employmentType === 0 ? 'Full-time' : nestedJob.employmentType === 1 ? 'Part-time' : nestedJob.employmentType === 2 ? 'Contract' : 'Full-time';
@@ -653,6 +715,9 @@ export const jobsService = {
         currentCtc: item.currentSalary || item.currentCtc,
         expectedCtc: item.expectedSalary || item.expectedCtc,
         noticePeriod: item.noticePeriod,
+        offerDate: statusInfo.rawStatus === 'offered' ? (offerDateRaw || (offerSentAt ? new Date(offerSentAt).toISOString() : null)) : offerDateRaw,
+        validTill: statusInfo.rawStatus === 'offered' ? validTillRaw : null,
+        offerSentAt: statusInfo.rawStatus === 'offered' ? offerSentAt : undefined,
         offerExpiresAt,
       };
     });
@@ -796,7 +861,9 @@ export const jobsService = {
           if (rawOverrides) {
             const parsed = JSON.parse(rawOverrides);
             const ov = parsed[rawId] || parsed[cleanId] || parsed[targetJobId];
-            if (ov?.status) overrideStatus = ov.status;
+            if (ov?.status && (!match?.applicationStatus || ov.status === 'hired' || ov.status === 'closed')) {
+              overrideStatus = ov.status;
+            }
             if (ov?.statusNote) overrideNote = ov.statusNote;
           }
         } catch { }
@@ -831,6 +898,9 @@ export const jobsService = {
           expectedCtc: metaDetails?.expectedCtc || match.expectedSalary || match.expectedCtc,
           noticePeriod: metaDetails?.noticePeriod || match.noticePeriod,
           note: overrideNote || match.note,
+          offerDate: match.offerDate ?? null,
+          validTill: statusInfo.rawStatus === 'offered' ? (match.validTill ?? null) : null,
+          offerExpiresAt: statusInfo.rawStatus === 'offered' ? match.offerExpiresAt : undefined,
         };
       }
 
@@ -867,6 +937,17 @@ export const jobsService = {
       console.warn('getApplicationById error:', err);
     }
     return null;
+  },
+
+  respondOffer: async (applicationId: string) => {
+    const cleanId = String(applicationId || '').trim();
+    if (!cleanId || !isGuid(cleanId)) {
+      return { success: true, skippedApi: true };
+    }
+    return fetchApi(`/api/Candidate/applications/${encodeURIComponent(cleanId)}/respond-offer`, {
+      method: 'POST',
+      body: JSON.stringify({ accept: true }),
+    });
   },
 
   updateApplicationStatus: async (params: {

@@ -42,6 +42,9 @@ export interface ApplicationItem {
   badgeClass: string;
   dotColor: string;
   interviewDate?: string;
+  offerDate?: string | null;
+  validTill?: string | null;
+  offerSentAt?: number;
   offerExpiresAt?: number;
 }
 
@@ -112,7 +115,7 @@ export default function DashboardPage() {
   );
 }
 
-function formatOfferCountdown(expiresAt?: number, nowMs: number = Date.now()): {
+function formatOfferCountdown(expiresAt?: number, nowMs: number = Date.now(), sentAt?: number): {
   isExpired: boolean;
   isUrgent: boolean;
   progressPct: number;
@@ -122,7 +125,10 @@ function formatOfferCountdown(expiresAt?: number, nowMs: number = Date.now()): {
   seconds: string;
   label: string;
 } {
-  const totalWindowMs = 7 * 24 * 60 * 60 * 1000;
+  const totalWindowMs =
+    sentAt && expiresAt && expiresAt > sentAt
+      ? expiresAt - sentAt
+      : 7 * 24 * 60 * 60 * 1000;
   if (!expiresAt) {
     return {
       isExpired: false,
@@ -135,7 +141,8 @@ function formatOfferCountdown(expiresAt?: number, nowMs: number = Date.now()): {
       label: "7d 0h left",
     };
   }
-  const remainingMs = Math.max(0, expiresAt - nowMs);
+  const effectiveNow = sentAt ? Math.max(nowMs, sentAt) : nowMs;
+  const remainingMs = Math.max(0, expiresAt - effectiveNow);
   if (remainingMs <= 0) {
     return {
       isExpired: true,
@@ -217,6 +224,9 @@ function ApplicationStatusSection() {
               badgeClass: app.badgeClass || statusInfo.badgeClass,
               dotColor: app.dotColor || statusInfo.dotColor,
               interviewDate: app.interviewDate || undefined,
+              offerDate: app.offerDate || null,
+              validTill: app.validTill || null,
+              offerSentAt: app.offerSentAt,
               offerExpiresAt: app.offerExpiresAt,
             };
           });
@@ -248,6 +258,7 @@ function ApplicationStatusSection() {
     const hasOffered = applications.some((a) => a.rawStatus === "offered" && a.offerExpiresAt);
     if (!hasOffered) return;
 
+    setNowMs(Date.now());
     const interval = setInterval(() => {
       const current = Date.now();
       setNowMs(current);
@@ -255,9 +266,30 @@ function ApplicationStatusSection() {
       applications.forEach((app) => {
         if (app.rawStatus === "offered" && app.offerExpiresAt && current >= app.offerExpiresAt) {
           const targetKey = app.jobApplicationId || app.id || app.jobId;
+          const rejectedInfo = parseApplicationStatus("rejected");
+          const expiredNote = "The offer acceptance window has expired and this application was automatically rejected.";
+          setApplications((prev) =>
+            prev.map((item) =>
+              (item.jobApplicationId || item.id || item.jobId) === targetKey
+                ? {
+                    ...item,
+                    status: "Rejected",
+                    rawStatus: "rejected",
+                    statusLabel: rejectedInfo.statusLabel,
+                    statusNote: expiredNote,
+                    currentStep: rejectedInfo.currentStep,
+                    badgeClass: rejectedInfo.badgeClass,
+                    dotColor: rejectedInfo.dotColor,
+                    validTill: null,
+                    offerExpiresAt: undefined,
+                  }
+                : item
+            )
+          );
           jobsService.updateApplicationStatus({
             applicationIdOrJobId: targetKey,
-            newStatus: "closed",
+            newStatus: "rejected",
+            statusNote: expiredNote,
             candidateEmail: user?.email,
             candidateName: user?.name,
             jobTitle: app.title,
@@ -460,81 +492,85 @@ function ApplicationStatusSection() {
 
                 {/* Right Column: Status Badge / Accept Offer & Action */}
                 {app.rawStatus === "offered" ? (() => {
-                  const countdown = formatOfferCountdown(app.offerExpiresAt, nowMs);
+                  const countdown = app.offerExpiresAt ? formatOfferCountdown(app.offerExpiresAt, nowMs, app.offerSentAt) : null;
                   return (
-                    <div className="flex flex-1 flex-col xl:flex-row xl:items-center xl:justify-end gap-3.5">
-                      <div
-                        className={`relative overflow-hidden rounded-2xl border px-4 py-2.5 shadow-sm transition-all ${
-                          countdown.isUrgent
-                            ? "border-rose-200 bg-gradient-to-br from-rose-50 via-white to-orange-50/80 text-rose-900 dark:border-rose-800/60 dark:from-rose-950/50 dark:via-[#18181b] dark:to-orange-950/30 dark:text-rose-100"
-                            : "border-amber-200/90 bg-gradient-to-br from-amber-50 via-white to-orange-50/70 text-amber-950 dark:border-amber-800/50 dark:from-amber-950/40 dark:via-[#18181b] dark:to-orange-950/20 dark:text-amber-100"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-3 mb-1.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="relative flex h-2 w-2 shrink-0">
-                              <span
-                                className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                                  countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
-                                }`}
-                              />
-                              <span
-                                className={`relative inline-flex h-2 w-2 rounded-full ${
-                                  countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
-                                }`}
-                              />
-                            </span>
-                            <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-75">
-                              Offer Expires In
-                            </span>
-                          </div>
-                          <Clock className="h-3.5 w-3.5 animate-pulse opacity-70" />
-                        </div>
-
-                        <div className="flex items-center justify-center gap-1.5 font-mono tabular-nums">
-                          {[
-                            { val: countdown.days, unit: "Days" },
-                            { val: countdown.hours, unit: "Hrs" },
-                            { val: countdown.minutes, unit: "Min" },
-                            { val: countdown.seconds, unit: "Sec", isSec: true },
-                          ].map((part, i) => (
-                            <div key={part.unit} className="flex items-center gap-1.5">
-                              <div
-                                key={part.isSec ? `${part.unit}-${part.val}` : part.unit}
-                                className={`flex flex-col items-center rounded-xl border px-2.5 py-1 shadow-2xs transition-all ${
-                                  part.isSec
-                                    ? "animate-in fade-in zoom-in-95 duration-200 border-amber-300/80 bg-white dark:border-amber-700/60 dark:bg-black/40"
-                                    : "border-slate-200/80 bg-white/90 dark:border-slate-700/60 dark:bg-black/30"
-                                }`}
-                              >
-                                <span className="text-base sm:text-lg font-black leading-none tracking-tight">
-                                  {part.val}
-                                </span>
-                                <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider opacity-60">
-                                  {part.unit}
-                                </span>
-                              </div>
-                              {i < 3 && (
-                                <span className="text-base font-black opacity-40 animate-pulse">
-                                  :
-                                </span>
-                              )}
+                    <div className="flex flex-1 flex-col xl:flex-row xl:items-center xl:justify-end gap-3">
+                      {countdown ? (
+                        <div
+                          className={`flex flex-col justify-center rounded-xl border px-3.5 py-2 shadow-2xs transition-all ${
+                            countdown.isUrgent
+                              ? "border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/30 dark:text-rose-100"
+                              : "border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/25 dark:text-amber-100"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-1.5">
+                              <span className="relative flex h-2 w-2 shrink-0">
+                                <span
+                                  className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                                    countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
+                                  }`}
+                                />
+                                <span
+                                  className={`relative inline-flex h-2 w-2 rounded-full ${
+                                    countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
+                                  }`}
+                                />
+                              </span>
+                              <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
+                                Auto-Rejects In
+                              </span>
                             </div>
-                          ))}
-                        </div>
 
-                        {/* Animated Remaining Time Bar */}
-                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                          <div
-                            className={`h-full rounded-full transition-all duration-1000 ${
-                              countdown.isUrgent
-                                ? "bg-gradient-to-r from-rose-500 to-orange-500"
-                                : "bg-gradient-to-r from-amber-500 to-orange-400"
-                            }`}
-                            style={{ width: `${countdown.progressPct}%` }}
-                          />
+                            <div className="flex items-center gap-1 font-mono text-sm font-black tabular-nums">
+                              <span className="rounded-md bg-white/90 dark:bg-black/30 px-1.5 py-0.5 border border-black/5 dark:border-white/10">
+                                {countdown.days}d
+                              </span>
+                              <span className="opacity-40">:</span>
+                              <span className="rounded-md bg-white/90 dark:bg-black/30 px-1.5 py-0.5 border border-black/5 dark:border-white/10">
+                                {countdown.hours}h
+                              </span>
+                              <span className="opacity-40">:</span>
+                              <span className="rounded-md bg-white/90 dark:bg-black/30 px-1.5 py-0.5 border border-black/5 dark:border-white/10">
+                                {countdown.minutes}m
+                              </span>
+                              <span className="opacity-40">:</span>
+                              <span className="rounded-md bg-white dark:bg-black/40 px-1.5 py-0.5 border border-amber-300/80 dark:border-amber-700/60">
+                                {countdown.seconds}s
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                            <div
+                              className={`h-full rounded-full transition-all duration-1000 ${
+                                countdown.isUrgent
+                                  ? "bg-gradient-to-r from-rose-500 to-orange-500"
+                                  : "bg-gradient-to-r from-amber-500 to-orange-400"
+                              }`}
+                              style={{ width: `${countdown.progressPct}%` }}
+                            />
+                          </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] font-semibold opacity-80">
+                            {app.offerDate && (
+                              <span>
+                                Offer Sent: {new Date(app.offerDate).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                              </span>
+                            )}
+                            {app.validTill && (
+                              <span>
+                                Auto-rejects on: {new Date(app.validTill).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <span className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                          <span>Offer Extended</span>
+                        </span>
+                      )}
 
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                         <button
@@ -618,6 +654,11 @@ function ApplicationStatusSection() {
           applicationId={acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId}
           onSuccess={async () => {
             const targetKey = acceptingApp.jobApplicationId || acceptingApp.id || acceptingApp.jobId;
+            try {
+              await jobsService.respondOffer(targetKey);
+            } catch (err) {
+              console.warn("respondOffer notice:", err);
+            }
             const res = await jobsService.updateApplicationStatus({
               applicationIdOrJobId: targetKey,
               newStatus: "hired",
@@ -639,6 +680,7 @@ function ApplicationStatusSection() {
                       currentStep: res.statusInfo.currentStep,
                       badgeClass: res.statusInfo.badgeClass,
                       dotColor: res.statusInfo.dotColor,
+                      validTill: null,
                       offerExpiresAt: undefined,
                     }
                   : item
