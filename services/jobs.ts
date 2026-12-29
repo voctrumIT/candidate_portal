@@ -679,7 +679,7 @@ export const jobsService = {
 
       return {
         ...item,
-        jobApplicationId: item.jobApplicationId || item.id,
+        jobApplicationId: item.jobApplicationId || item.applicationId || item.id,
         tenantId: item.tenantId,
         applyDate: applyDate || new Date().toISOString().split('T')[0],
         applicationStatus: statusInfo.rawStatus,
@@ -941,13 +941,48 @@ export const jobsService = {
 
   respondOffer: async (applicationId: string, accept: boolean = true) => {
     const cleanId = String(applicationId || '').trim().replace(/^app-/i, '');
-    if (!cleanId || !isGuid(cleanId)) {
-      return { success: true, skippedApi: true };
+    if (!cleanId) {
+      throw new Error('Application ID is missing.');
     }
-    return fetchApi(`/api/Candidate/applications/${encodeURIComponent(cleanId)}/respond-offer`, {
-      method: 'POST',
-      body: JSON.stringify({ accept }),
-    });
+
+    const cid = typeof window !== 'undefined' ? getCandidateId() : null;
+    const qs = cid ? `?candidateId=${encodeURIComponent(cid)}` : '';
+
+    const callRespond = async (targetId: string) =>
+      fetchApi(`/api/Candidate/applications/${encodeURIComponent(targetId)}/respond-offer${qs}`, {
+        method: 'POST',
+        body: JSON.stringify({ accept }),
+      });
+
+    if (isGuid(cleanId)) {
+      try {
+        return await callRespond(cleanId);
+      } catch (err: any) {
+        if (err?.status !== 404) {
+          throw err;
+        }
+      }
+    }
+
+    // Fallback: look up the exact jobApplicationId from GET /api/Candidate/applications
+    const appsUrl = `/api/Candidate/applications${qs}`;
+    const appsRes = await fetchApi(appsUrl, { method: 'GET', cache: 'no-store' });
+    const list = appsRes?.payload || (Array.isArray(appsRes) ? appsRes : []);
+    if (Array.isArray(list)) {
+      const matched = list.find(
+        (a: any) =>
+          String(a.jobApplicationId || '') === cleanId ||
+          String(a.applicationId || '') === cleanId ||
+          String(a.id || '') === cleanId ||
+          String(a.jobId || a.job?.jobId || '') === cleanId
+      );
+      const resolvedId = matched?.jobApplicationId || matched?.applicationId || matched?.id;
+      if (resolvedId && isGuid(String(resolvedId))) {
+        return await callRespond(String(resolvedId));
+      }
+    }
+
+    throw new Error('Job application not found for this candidate.');
   },
 
   updateApplicationStatus: async (params: {

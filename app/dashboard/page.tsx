@@ -198,13 +198,13 @@ function ApplicationStatusSection() {
 
             const displayStatus: ApplicationItem["status"] =
               statusInfo.status === "Interview" ? "Interview"
-              : statusInfo.status === "In Review" ? "In Review"
-              : statusInfo.status === "Shortlisted" ? "Shortlisted"
-              : statusInfo.status === "Offered" ? "Offered"
-              : statusInfo.status === "Hired" ? "Hired"
-              : statusInfo.status === "Closed" ? "Closed"
-              : statusInfo.status === "Rejected" ? "Rejected"
-              : "Applied";
+                : statusInfo.status === "In Review" ? "In Review"
+                  : statusInfo.status === "Shortlisted" ? "Shortlisted"
+                    : statusInfo.status === "Offered" ? "Offered"
+                      : statusInfo.status === "Hired" ? "Hired"
+                        : statusInfo.status === "Closed" ? "Closed"
+                          : statusInfo.status === "Rejected" ? "Rejected"
+                            : "Applied";
 
             return {
               id: String(app.id || app.jobApplicationId || `app-${idx}`),
@@ -272,17 +272,17 @@ function ApplicationStatusSection() {
             prev.map((item) =>
               (item.jobApplicationId || item.id || item.jobId) === targetKey
                 ? {
-                    ...item,
-                    status: "Rejected",
-                    rawStatus: "rejected",
-                    statusLabel: rejectedInfo.statusLabel,
-                    statusNote: expiredNote,
-                    currentStep: rejectedInfo.currentStep,
-                    badgeClass: rejectedInfo.badgeClass,
-                    dotColor: rejectedInfo.dotColor,
-                    validTill: null,
-                    offerExpiresAt: undefined,
-                  }
+                  ...item,
+                  status: "Rejected",
+                  rawStatus: "rejected",
+                  statusLabel: rejectedInfo.statusLabel,
+                  statusNote: expiredNote,
+                  currentStep: rejectedInfo.currentStep,
+                  badgeClass: rejectedInfo.badgeClass,
+                  dotColor: rejectedInfo.dotColor,
+                  validTill: null,
+                  offerExpiresAt: undefined,
+                }
                 : item
             )
           );
@@ -341,11 +341,10 @@ function ApplicationStatusSection() {
               key={tab}
               type="button"
               onClick={() => setFilter(tab)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                filter === tab
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${filter === tab
                   ? "bg-white text-slate-900 shadow-sm dark:bg-[#1a1a1a] dark:text-white"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              }`}
+                }`}
             >
               {tab}
             </button>
@@ -424,70 +423,68 @@ function ApplicationStatusSection() {
 
                 {/* Middle Column: Visual 4-Step Progress Tracker (hidden once offer stage is reached or accepted) */}
                 {app.rawStatus !== "offered" && app.rawStatus !== "hired" && (
-                <div className="flex-1 max-w-xl">
-                  {/* Step Progress Bar */}
-                  <div className="relative flex items-center justify-between">
-                    {/* Connecting Track */}
-                    <div className="absolute left-3 right-3 top-3.5 h-[3px] bg-slate-200 dark:bg-slate-800 -z-0" />
-                    <div
-                      className="absolute left-3 top-3.5 h-[3px] bg-[#2f54eb] -z-0 transition-all duration-500"
-                      style={{
-                        width: `${((app.currentStep - 1) / (steps.length - 1)) * 94}%`,
-                      }}
-                    />
+                  <div className="flex-1 max-w-xl">
+                    {/* Step Progress Bar */}
+                    <div className="relative flex items-center justify-between">
+                      {/* Connecting Track */}
+                      <div className="absolute left-3 right-3 top-3.5 h-[3px] bg-slate-200 dark:bg-slate-800 -z-0" />
+                      <div
+                        className="absolute left-3 top-3.5 h-[3px] bg-[#2f54eb] -z-0 transition-all duration-500"
+                        style={{
+                          width: `${((app.currentStep - 1) / (steps.length - 1)) * 94}%`,
+                        }}
+                      />
 
-                    {steps.map((stepName, idx) => {
-                      const stepNum = idx + 1;
-                      const isCompleted = stepNum < app.currentStep;
-                      const isCurrent = stepNum === app.currentStep;
+                      {steps.map((stepName, idx) => {
+                        const stepNum = idx + 1;
+                        const isCompleted = stepNum < app.currentStep;
+                        const isCurrent = stepNum === app.currentStep;
 
-                      return (
-                        <div key={stepName} className="relative z-10 flex flex-col items-center">
-                          <div
-                            className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all ${
-                              isCompleted
-                                ? "bg-[#2f54eb] text-white"
-                                : isCurrent
-                                ? "bg-white border-2 border-[#2f54eb] text-[#2f54eb] shadow-md ring-4 ring-[#2f54eb]/15 dark:bg-[#1a1a1a]"
-                                : "bg-white border-2 border-slate-300 text-slate-400 dark:bg-slate-800 dark:border-slate-700"
-                            }`}
-                          >
-                            {isCompleted ? (
-                              <CheckCircle2 className="h-4 w-4" />
-                            ) : (
-                              <span>{stepNum}</span>
-                            )}
+                        return (
+                          <div key={stepName} className="relative z-10 flex flex-col items-center">
+                            <div
+                              className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all ${isCompleted
+                                  ? "bg-[#2f54eb] text-white"
+                                  : isCurrent
+                                    ? "bg-white border-2 border-[#2f54eb] text-[#2f54eb] shadow-md ring-4 ring-[#2f54eb]/15 dark:bg-[#1a1a1a]"
+                                    : "bg-white border-2 border-slate-300 text-slate-400 dark:bg-slate-800 dark:border-slate-700"
+                                }`}
+                            >
+                              {isCompleted ? (
+                                <CheckCircle2 className="h-4 w-4" />
+                              ) : (
+                                <span>{stepNum}</span>
+                              )}
+                            </div>
+                            <span
+                              className={`mt-1.5 text-[11px] font-semibold ${isCurrent
+                                  ? "text-[#2f54eb] dark:text-blue-400"
+                                  : isCompleted
+                                    ? "text-slate-700 dark:text-slate-300"
+                                    : "text-slate-400 dark:text-slate-500"
+                                }`}
+                            >
+                              {stepName}
+                            </span>
                           </div>
-                          <span
-                            className={`mt-1.5 text-[11px] font-semibold ${
-                              isCurrent
-                                ? "text-[#2f54eb] dark:text-blue-400"
-                                : isCompleted
-                                ? "text-slate-700 dark:text-slate-300"
-                                : "text-slate-400 dark:text-slate-500"
-                            }`}
-                          >
-                            {stepName}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Status Note / Next Event */}
-                  <div className="mt-3.5 flex items-center justify-between rounded-lg bg-white dark:bg-slate-800/80 px-3.5 py-2 border border-slate-200/80 dark:border-slate-700">
-                    <div className="flex items-center gap-2 text-xs text-[#344054] dark:text-slate-300">
-                      <span className={`h-2 w-2 rounded-full ${badge.dotColor} shrink-0`} />
-                      <span className="line-clamp-1">{app.statusNote}</span>
+                        );
+                      })}
                     </div>
-                    {app.interviewDate && (
-                      <span className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                        <CalendarDays className="h-3 w-3" />
-                        {app.interviewDate}
-                      </span>
-                    )}
+
+                    {/* Status Note / Next Event */}
+                    <div className="mt-3.5 flex items-center justify-between rounded-lg bg-white dark:bg-slate-800/80 px-3.5 py-2 border border-slate-200/80 dark:border-slate-700">
+                      <div className="flex items-center gap-2 text-xs text-[#344054] dark:text-slate-300">
+                        <span className={`h-2 w-2 rounded-full ${badge.dotColor} shrink-0`} />
+                        <span className="line-clamp-1">{app.statusNote}</span>
+                      </div>
+                      {app.interviewDate && (
+                        <span className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                          <CalendarDays className="h-3 w-3" />
+                          {app.interviewDate}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
                 )}
 
                 {/* Right Column: Status Badge / Accept Offer & Action */}
@@ -497,24 +494,21 @@ function ApplicationStatusSection() {
                     <div className="flex flex-1 flex-col xl:flex-row xl:items-center xl:justify-end gap-3">
                       {countdown ? (
                         <div
-                          className={`flex flex-col justify-center rounded-xl border px-3.5 py-2 shadow-2xs transition-all ${
-                            countdown.isUrgent
+                          className={`flex flex-col justify-center rounded-xl border px-3.5 py-2 shadow-2xs transition-all ${countdown.isUrgent
                               ? "border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/30 dark:text-rose-100"
                               : "border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/25 dark:text-amber-100"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-4">
                             <div className="flex items-center gap-1.5">
                               <span className="relative flex h-2 w-2 shrink-0">
                                 <span
-                                  className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                                    countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
-                                  }`}
+                                  className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
+                                    }`}
                                 />
                                 <span
-                                  className={`relative inline-flex h-2 w-2 rounded-full ${
-                                    countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
-                                  }`}
+                                  className={`relative inline-flex h-2 w-2 rounded-full ${countdown.isUrgent ? "bg-rose-500" : "bg-amber-500"
+                                    }`}
                                 />
                               </span>
                               <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
@@ -543,11 +537,10 @@ function ApplicationStatusSection() {
 
                           <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
                             <div
-                              className={`h-full rounded-full transition-all duration-1000 ${
-                                countdown.isUrgent
+                              className={`h-full rounded-full transition-all duration-1000 ${countdown.isUrgent
                                   ? "bg-gradient-to-r from-rose-500 to-orange-500"
                                   : "bg-gradient-to-r from-amber-500 to-orange-400"
-                              }`}
+                                }`}
                               style={{ width: `${countdown.progressPct}%` }}
                             />
                           </div>
@@ -667,17 +660,17 @@ function ApplicationStatusSection() {
               prev.map((item) =>
                 (item.jobApplicationId || item.id || item.jobId) === targetKey
                   ? {
-                      ...item,
-                      status: "Hired",
-                      rawStatus: "hired",
-                      statusLabel: res.statusInfo.statusLabel,
-                      statusNote: res.statusNote,
-                      currentStep: res.statusInfo.currentStep,
-                      badgeClass: res.statusInfo.badgeClass,
-                      dotColor: res.statusInfo.dotColor,
-                      validTill: null,
-                      offerExpiresAt: undefined,
-                    }
+                    ...item,
+                    status: "Hired",
+                    rawStatus: "hired",
+                    statusLabel: res.statusInfo.statusLabel,
+                    statusNote: res.statusNote,
+                    currentStep: res.statusInfo.currentStep,
+                    badgeClass: res.statusInfo.badgeClass,
+                    dotColor: res.statusInfo.dotColor,
+                    validTill: null,
+                    offerExpiresAt: undefined,
+                  }
                   : item
               )
             );
@@ -710,17 +703,17 @@ function RecommendedJobs() {
             const loc = Array.isArray(apiJob.locations)
               ? apiJob.locations.join(", ")
               : typeof apiJob.locations === "string"
-              ? apiJob.locations
-              : apiJob.location || (apiJob.remote ? "Remote" : "Hybrid");
+                ? apiJob.locations
+                : apiJob.location || (apiJob.remote ? "Remote" : "Hybrid");
 
             const employment =
               apiJob.employmentType === 0
                 ? "Full-time"
                 : apiJob.employmentType === 1
-                ? "Part-time"
-                : typeof apiJob.employmentType === "string" && apiJob.employmentType
-                ? apiJob.employmentType
-                : "Full-time";
+                  ? "Part-time"
+                  : typeof apiJob.employmentType === "string" && apiJob.employmentType
+                    ? apiJob.employmentType
+                    : "Full-time";
 
             const salary = apiJob.expectedSalary
               ? `₹${apiJob.expectedSalary}`
@@ -848,11 +841,10 @@ function RecommendedJobs() {
                       className="shrink-0 p-1.5 rounded-lg transition hover:scale-110"
                     >
                       <Bookmark
-                        className={`h-5 w-5 transition ${
-                          isSaved
+                        className={`h-5 w-5 transition ${isSaved
                             ? "fill-[#2f54eb] text-[#2f54eb]"
                             : "text-[#98a2b3] hover:fill-[#2f54eb] hover:text-[#2f54eb]"
-                        }`}
+                          }`}
                       />
                     </button>
                   </div>
