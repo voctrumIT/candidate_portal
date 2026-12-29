@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { jobsService } from "../../services/jobs";
+import { profileService } from "../../services/profile";
 import {
   X,
   User,
@@ -199,6 +200,52 @@ export default function SubmitDetailsModal({
 
     setSubmitting(true);
     try {
+      const addressLine1 = [formData.buildingNo.trim(), formData.street.trim()]
+        .filter(Boolean)
+        .join(", ");
+
+      await profileService.updateProfile(
+        {
+          firstName: formData.firstName.trim(),
+          lastName: formData.lastName.trim(),
+          middleName: formData.middleName.trim() || undefined,
+          name: [formData.firstName.trim(), formData.middleName.trim(), formData.lastName.trim()]
+            .filter(Boolean)
+            .join(" "),
+          dateOfBirth: formData.dateOfBirth.trim() || undefined,
+          age: formData.age.trim() || undefined,
+          gender: formData.gender.trim() || undefined,
+          maritalStatus: formData.maritalStatus.trim() || undefined,
+          bloodGroup: formData.bloodGroup.trim() || undefined,
+          fathersName: formData.fathersName.trim() || undefined,
+          mothersName: formData.mothersName.trim() || undefined,
+          occupation: formData.occupation.trim() || undefined,
+          email: formData.email.trim(),
+          secondaryEmail: formData.secondaryEmail.trim() || undefined,
+          contactNumber: formData.phone.trim() || undefined,
+          emergencyContact: formData.emergencyContact.trim() || undefined,
+          emergencyPhone: formData.emergencyPhone.trim() || undefined,
+          relationship: formData.relationship.trim() || undefined,
+          addressLine1: addressLine1 || undefined,
+          buildingNo: formData.buildingNo.trim() || undefined,
+          street: formData.street.trim() || undefined,
+          city: formData.city.trim() || undefined,
+          state: formData.state.trim() || undefined,
+          country: formData.country.trim() || undefined,
+          postalCode: formData.zipCode.trim() || undefined,
+          idType1: formData.idType1.trim() || undefined,
+          idNo1: formData.idNo1.trim() || undefined,
+          idType2: formData.idType2.trim() || undefined,
+          idNo2: formData.idNo2.trim() || undefined,
+          taxId: formData.taxId.trim() || undefined,
+          bankName: formData.bankName.trim() || undefined,
+          accountNo: formData.accountNo.trim() || undefined,
+          ifscSwift: formData.ifscSwift.trim() || undefined,
+          branch: formData.branch.trim() || undefined,
+        },
+        true
+      );
+
       await jobsService.respondOffer(applicationId, true);
 
       if (typeof window !== "undefined") {

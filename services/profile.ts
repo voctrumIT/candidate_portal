@@ -546,6 +546,40 @@ export const profileService = {
       bio: finalSummary,
     };
 
+    const extraKeys = [
+      'middleName',
+      'dateOfBirth',
+      'age',
+      'gender',
+      'maritalStatus',
+      'bloodGroup',
+      'fathersName',
+      'mothersName',
+      'occupation',
+      'buildingNo',
+      'street',
+      'secondaryEmail',
+      'emergencyContact',
+      'emergencyPhone',
+      'relationship',
+      'idType1',
+      'idNo1',
+      'idType2',
+      'idNo2',
+      'taxId',
+      'bankName',
+      'accountNo',
+      'ifscSwift',
+      'branch',
+    ] as const;
+
+    for (const key of extraKeys) {
+      const val = data[key];
+      if (val !== undefined && val !== null && String(val).trim() !== '') {
+        payload[key] = typeof val === 'string' ? val.trim() : val;
+      }
+    }
+
     const res = await fetchApi('/api/Candidate/profile/update', {
       method: 'PUT',
       body: JSON.stringify(payload),

@@ -96,15 +96,15 @@ export default function AppliedJobsTab() {
             prev.map((item) =>
               (item.jobApplicationId || item.id || item.jobId) === targetKey
                 ? {
-                    ...item,
-                    status: "Rejected",
-                    rawStatus: "rejected",
-                    applicationStatus: "rejected",
-                    statusLabel: "Not Selected",
-                    statusNote: expiredNote,
-                    validTill: null,
-                    offerExpiresAt: undefined,
-                  }
+                  ...item,
+                  status: "Rejected",
+                  rawStatus: "rejected",
+                  applicationStatus: "rejected",
+                  statusLabel: "Not Selected",
+                  statusNote: expiredNote,
+                  validTill: null,
+                  offerExpiresAt: undefined,
+                }
                 : item
             )
           );
